@@ -763,24 +763,28 @@ data: {"content":"","done":true,"promptTokens":12,"completionTokens":47}</pre>
           <span class="method get">GET</span>
           <span class="ep-path">/v1/usage</span>
         </summary>
-        <div class="ep-desc">Returns this avatar's usage summary — daily calls used, effective call limit (plan × karma multiplier), monthly token spend, and remaining quota today.</div>
+        <div class="ep-desc">Returns the calling avatar's usage and limits, derived by WEB4 from the bearer token. The plan, karma score and karma-multiplied daily call limit cannot be supplied by the caller. The response is a <code>SubscriptionUsageSummaryResult</code>.</div>
         <div class="ep-body">
-          <table class="field-table">
-            <tr><th>Param</th><th>Type</th><th>Description</th></tr>
-            <tr><td>plan</td><td>query string</td><td>Subscription plan for limit calculation: <code>Free</code>, <code>Bronze</code>, <code>Silver</code>, <code>Gold</code>, <code>Enterprise</code></td></tr>
-            <tr><td>karma</td><td>query integer</td><td>Avatar karma score for multiplier calculation</td></tr>
-          </table>
+          <p style="color:var(--dim);font-size:14px;margin-bottom:12px">No parameters. The avatar is identified by the <code>Authorization</code> bearer token.</p>
           <div class="sub-head">Response</div>
 <pre>{
-  "dailyCallsUsed": 47,
-  "dailyCallLimit": 1500,
-  "remainingCallsToday": 1453,
-  "karmaMultiplier": 3.0,
-  "monthlySpendUSD": 0.042,
-  "dailyTokensUsed": 185000,
-  "periodMonth": "2026-08",
-  "periodDay": "2026-08-23"
+  "userId": "3f2b8c1e-0000-0000-0000-000000000000",
+  "planId": "Silver",
+  "karma": 5000,
+  "monthlyRequests": 1210,
+  "dailyCalls": 47,
+  "dailyTokens": 185000,
+  "reservedTokens": 0,
+  "monthlySpendUsd": 0.042,
+  "dailyCallLimit": 300000,
+  "dailyTokenLimit": 0,
+  "monthlyBudgetUsd": 0,
+  "dailyCallsRemaining": 299953,
+  "dailyTokensRemaining": 0,
+  "monthlyBudgetRemainingUsd": 0,
+  "updatedAtUtc": "2026-08-23T09:14:02Z"
 }</pre>
+          <p style="color:var(--dim);font-size:13px;margin-top:8px">Illustrative values: Silver's 100,000 base daily calls times the 3x multiplier for 5,000 karma. A limit of 0 means unlimited. Karma only multiplies the daily call limit; it never changes the plan or tier.</p>
         </div>
       </details>
     </div>
@@ -1002,17 +1006,15 @@ data: {"content":"","done":true,"promptTokens":12,"completionTokens":47}</pre>
     <!-- ── RATE LIMIT HEADERS ─────────────────────────────────────────── -->
     <div id="errors" class="api-group">
       <h2>Rate Limits &amp; Headers</h2>
-      <p style="color:var(--dim);font-size:15px;margin-bottom:20px">Every response includes rate-limit context headers:</p>
+      <p style="color:var(--dim);font-size:15px;margin-bottom:20px">Usage is metered by WEB4's durable usage ledger, not by per-response headers. Read your current usage and limits with <code>GET /v1/usage</code>. Metered responses carry these headers:</p>
       <table class="field-table" style="background:var(--bg-card);border:1px solid rgba(255,255,255,.07);border-radius:10px;overflow:hidden">
         <tr><th>Header</th><th>Description</th></tr>
-        <tr><td>X-RateLimit-Limit</td><td>Effective daily call limit for this avatar (plan × karma multiplier)</td></tr>
-        <tr><td>X-RateLimit-Remaining</td><td>Calls remaining today</td></tr>
-        <tr><td>X-RateLimit-Reset</td><td>Unix timestamp of next quota reset (UTC midnight)</td></tr>
-        <tr><td>X-RateLimit-Plan</td><td>Current subscription plan</td></tr>
-        <tr><td>X-Karma-Multiplier</td><td>Karma multiplier applied to base quota (1.0–10.0)</td></tr>
+        <tr><td>X-OASIS-Operation-Id</td><td>Id of the metered operation; quote it when recovering a request</td></tr>
+        <tr><td>X-OASIS-Subscription-Plan</td><td>Subscription plan the call was admitted under</td></tr>
+        <tr><td>X-OASIS-Usage-Settlement</td><td><code>settled</code> once the usage has been recorded</td></tr>
       </table>
 
-      <p style="color:var(--dim);font-size:15px;margin:28px 0 12px">Quota exceeded returns <code style="color:var(--red)">HTTP 429</code> with <code>Retry-After</code> seconds until midnight UTC.</p>
+      <p style="color:var(--dim);font-size:15px;margin:28px 0 12px">Reaching the daily call limit returns <code style="color:var(--red)">HTTP 429</code> with <code>{"isError": true, "code": "DAILY_CALL_LIMIT_EXCEEDED", "message": "The daily call limit has been reached.", "operationId": "..."}</code>. The quota resets at midnight UTC. There are no <code>X-RateLimit-*</code> or <code>Retry-After</code> headers.</p>
       <p style="color:var(--dim);font-size:15px;margin-bottom:8px">All responses use the <code>OASISResult</code> envelope:</p>
 <pre style="margin-top:0">{
   "isError": false,
