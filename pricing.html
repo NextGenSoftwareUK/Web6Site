@@ -337,7 +337,7 @@ nav .nav-links a{display:block;width:100%;padding:9px 0;border-bottom:1px solid 
     </div>
     <div class="faq-item">
       <div class="faq-q">What happens when I hit my daily call limit?</div>
-      <div class="faq-a">The API returns a <code>429</code> with a clear message showing your limit, how many calls you've made today, your karma multiplier, and the UTC time when your quota resets (midnight UTC). You can upgrade your plan or earn more karma to increase your quota.</div>
+      <div class="faq-a">The API returns <code>HTTP 429</code> with the code <code>DAILY_CALL_LIMIT_EXCEEDED</code>. Your quota resets at midnight UTC. Call <code>GET /v1/usage</code> any time to see your plan, karma, calls used today and calls remaining. You can upgrade your plan or earn more karma to raise your limit.</div>
     </div>
     <div class="faq-item">
       <div class="faq-q">Do quotas reset daily?</div>
