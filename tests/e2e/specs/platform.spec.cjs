@@ -1,4 +1,4 @@
-const { test, expect } = require('../fixtures.cjs');
+const { test, expect, expectWaitLayout } = require('../fixtures.cjs');
 
 test('runs the public readiness check against the deployed WEB6 health endpoint', async ({ page }) => {
   const healthURL = 'https://dev.api.web6.oasisomniverse.one/v1/health';
@@ -28,6 +28,7 @@ test('runs the public readiness check against the deployed WEB6 health endpoint'
     await expect(page.locator('#sandbox-wait-time')).toHaveText(/^\d+ s$/);
     await button.evaluate(element => element.click());
     await expect(page.getByLabel('Request in progress')).toBeVisible();
+    await expectWaitLayout(page.getByRole('complementary', { name: 'Request activity' }));
     await expect(page.locator('#p-sbt')).toHaveText('Checking WEB6 availability…');
     result = page.waitForResponse(response => response.url() === healthURL && response.request().method() === 'GET');
   } finally {

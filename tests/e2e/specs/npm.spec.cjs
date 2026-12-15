@@ -1,4 +1,5 @@
 const { spawnSync } = require('node:child_process');
+const { Web6Client } = require('@oasisomniverse/web6-api');
 const { test, expect } = require('../fixtures.cjs');
 
 test('shows standalone Node examples for the locked published SDK', async ({ page }) => {
@@ -9,6 +10,13 @@ test('shows standalone Node examples for the locked published SDK', async ({ pag
   await expect(panel.locator('[data-npm-example="install"]')).toHaveText(
     'npm install @oasisomniverse/web6-api@2.2.0',
   );
+
+  const published = new Web6Client({ baseUrl: 'https://dev.api.web6.oasisomniverse.one', persistSession: false });
+  expect(typeof published.holonicBraid.getGraph).toBe('function');
+  expect(typeof published.completion.complete).toBe('function');
+  const completion = panel.locator('[data-npm-example="completion"]');
+  await expect(completion).toContainText('requiredBraidGraph');
+  await expect(completion).toContainText('result.appliedBraidGraph');
 
   const names = ['completion', 'fahrn', 'openserv', 'stream'];
   const environment = { ...process.env };

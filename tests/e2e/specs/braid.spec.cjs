@@ -1,4 +1,4 @@
-const { test, expect } = require('../fixtures.cjs');
+const { test, expect, expectWaitLayout } = require('../fixtures.cjs');
 
 test('requires authentication for graph lookup and solve and clears results on task change', async ({ page }) => {
   const requests = [];
@@ -17,6 +17,12 @@ test('requires authentication for graph lookup and solve and clears results on t
   await expect(status).toContainText('Sign in with your OASIS avatar first');
   await expect(panel.locator('#b-met')).toBeHidden();
   await expect(panel.locator('#b-mmd')).toBeHidden();
+  const wait = page.getByRole('complementary', { name: 'Request activity' });
+  const retry = wait.getByRole('button', { name: 'Retry' });
+  await expect(retry).toBeVisible();
+  await expectWaitLayout(wait);
+  await retry.click();
+  await expect(wait.getByRole('status')).toContainText('Sign in with your OASIS avatar first');
 
   await task.selectOption('writing');
   await expect(status).toBeHidden();

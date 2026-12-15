@@ -611,17 +611,29 @@ if (!jwt) throw new Error('Set OASIS_WEB4_JWT to a dev WEB4 avatar token.');
 const web6 = new Web6Client({ baseUrl: 'https://dev.api.web6.oasisomniverse.one' });
 web6.setToken(jwt);
 
+const taskType = 'general';
+const graphReply = await web6.holonicBraid.getGraph({ taskType });
+const graph = graphReply.result;
+if (graphReply.isError || !graph?.id || !Number.isInteger(graph.version) || graph.version &lt; 1 || graph.taskType !== taskType) {
+  throw new Error(graphReply.message || 'WEB6 returned no matching BRAID graph.');
+}
+const requiredBraidGraph = { graphId: graph.id, version: graph.version, taskType };
+
 const { isError, message, result } = await web6.completion.complete({
   Provider: 'auto',
   Model: 'auto',
   Messages: [{ Role: 'user', Content: 'Name two benefits of off-peak database backups.' }],
-  UseHolonicBraid: true,
-  UseFAHRN: true,
-  FahrnTaskType: 'general',
+  requiredBraidGraph,
+  UseFAHRN: false,
   Routing: { Priority: 'cost', Fallback: true },
 });
 
 if (isError || !result) throw new Error(message || 'WEB6 returned no completion.');
+const applied = result.appliedBraidGraph;
+if (result.fromCache !== false || applied?.graphId !== requiredBraidGraph.graphId ||
+    applied.version !== requiredBraidGraph.version || applied.taskType !== taskType) {
+  throw new Error('WEB6 did not confirm the selected graph.');
+}
 console.log(result.content);
 console.log(`$${result.estimatedCostUSD} via ${result.provider}/${result.model}`);</div>
 
@@ -717,15 +729,17 @@ process.stdout.write('\n');</div>
 <style>
   .sandbox-cold-start { margin:var(--space-16) auto; padding:var(--space-12) var(--space-16); max-width: 56rem; border: 1px solid currentColor; border-radius: .5rem; }
   #sandbox-wait { position: fixed; right: var(--space-16); bottom: var(--space-16); z-index: 1000; max-width: min(34rem, calc(100vw - var(--space-32))); padding:var(--space-12) var(--space-16); background: #101b2d; color: #eff6ff; border: 1px solid #8294b0; border-radius: .5rem; }
-  #sandbox-wait progress { width: var(--space-48); vertical-align: middle; margin-right:var(--space-8); }
-  #sandbox-wait-time { white-space: nowrap; margin-left:var(--space-8); }
-  #sandbox-retry { margin-left:var(--space-8); }
+  #sandbox-wait:not([hidden]) { display:flex; flex-wrap:wrap; gap:var(--space-8); align-items:center; }
+  #sandbox-wait progress { inline-size:var(--space-48); }
+  #sandbox-wait-message { flex:1 1 0; min-inline-size:0; overflow-wrap:anywhere; font-size:1rem; line-height:1.4; }
+  #sandbox-wait-time { white-space:nowrap; }
+  #sandbox-retry { flex-shrink:0; }
 </style>
 <aside id="sandbox-wait" aria-label="Request activity" hidden>
   <progress aria-label="Request in progress"></progress>
   <span id="sandbox-wait-message" role="status"></span>
   <span id="sandbox-wait-time" aria-hidden="true"></span>
-  <button id="sandbox-retry" type="button" hidden>Retry</button>
+  <button id="sandbox-retry" class="btn bg" type="button" hidden>Retry</button>
 </aside>
 <script>
   const sandboxWait = (() => {
