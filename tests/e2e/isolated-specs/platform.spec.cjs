@@ -2,7 +2,7 @@
 const { execFileSync } = require('node:child_process');
 const { randomBytes } = require('node:crypto');
 const assert = require('node:assert/strict');
-const { test, expect } = require('../fixtures.cjs');
+const { test, expect, expectWaitLayout } = require('../fixtures.cjs');
 
 async function web4(route,body,token){
   const result=await fetch('http://127.0.0.1:18080'+route,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(10000)});
@@ -30,6 +30,33 @@ async function createAvatar(){
   return {username,password};
 }
 
+async function observePendingAction(page, endpoint, button, expectStage) {
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route('**' + endpoint, async route => {
+    await pending;
+    await route.fallback();
+  });
+  const indicator = page.getByLabel('Request in progress');
+  let response;
+  try {
+    await button.click();
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveAttribute('aria-busy', 'true');
+    await expect(indicator).toBeVisible();
+    await expect(page.locator('#sandbox-wait-time')).toHaveText(/^\d+ s$/);
+    await expectWaitLayout(page.getByRole('complementary', { name: 'Request activity' }));
+    await expectStage();
+    response = page.waitForResponse(receipt => new URL(receipt.url()).pathname === endpoint);
+  } finally {
+    release();
+  }
+  expect((await response).status()).toBe(200);
+  await expect(button).toBeEnabled();
+  await expect(button).not.toHaveAttribute('aria-busy', 'true');
+  await expect(indicator).toBeHidden();
+}
+
 test('signs in and checks authenticated readiness through real isolated WEB4 and WEB6', async ({ page }) => {
   const fixture = await createAvatar();
   const hostedAttempts = [];
@@ -43,14 +70,14 @@ test('signs in and checks authenticated readiness through real isolated WEB4 and
   await page.goto('/');
   await page.getByRole('textbox', { name: 'Username or email' }).fill(fixture.username);
   await page.getByLabel('Password', { exact: true }).fill(fixture.password);
-  const signedIn = page.waitForResponse(response => new URL(response.url()).pathname === '/web4/api/avatar/authenticate');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  expect((await signedIn).status()).toBe(200);
+  const signIn = page.getByRole('button', { name: 'Sign in', exact: true });
+  await observePendingAction(page, '/web4/api/avatar/authenticate', signIn, () =>
+    expect(page.locator('#auth-feedback')).toHaveText('Authenticating with development WEB4…'));
   await expect(page.locator('#auth-feedback')).toContainText('Signed in as');
   await page.getByRole('tab', { name: 'Platform', exact: true }).click();
-  const usage = page.waitForResponse(response => new URL(response.url()).pathname === '/web6/v1/usage');
-  await page.getByRole('button', { name: 'Run Readiness Check' }).click();
-  expect((await usage).status()).toBe(200);
+  const readiness = page.getByRole('button', { name: 'Run Readiness Check' });
+  await observePendingAction(page, '/web6/v1/usage', readiness, () =>
+    expect(page.locator('#p-sbt')).toHaveText(/^Checked [1-5] of 6 WEB6 endpoints…$/));
   await expect(page.locator('#pm-usage')).toHaveText('free');
   await expect(page.locator('#p-sbt')).toHaveText('All WEB6 development readiness checks passed.');
   const report = JSON.parse(await page.locator('#p-out').textContent());
