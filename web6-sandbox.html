@@ -215,30 +215,33 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
   <div class="panel active" id="panel-chat">
     <div class="card">
       <div class="ct">WEB6 Agent Chat — Live</div>
-      <div class="cs">A real server-side agent loop (<code>POST /v1/agent/run</code>) under one metered WEB4 reservation: 98 providers with cost routing, Holonic Memory that curates itself, self-drafting SkillOpt skills, a metered code sandbox and any remote MCP server as tools. Every step is billed to this avatar.</div>
+      <div class="cs">Streaming chat displays tokens as they arrive. Agent mode runs tools server-side and supports Holonic Memory, SkillOpt and the code sandbox. Both modes use your signed-in avatar’s allowance.</div>
       <div class="chat-wrap">
         <div>
           <div class="chat-log" id="c-log">
-            <div class="msg sys">Ask anything. Try "What is 2^61 - 1, and is it prime?" with the code sandbox on, or tell it about yourself with memory on, then ask what it remembers.</div>
+            <div class="msg sys">Ask a question to stream a reply. Select Agent with tools to use the code sandbox or memory.</div>
           </div>
           <div class="chat-input">
             <textarea id="c-in" placeholder="Message your WEB6 agent… (Enter to send, Shift+Enter for a new line)"></textarea>
             <button class="btn bg" id="c-send" onclick="agentSend()">Send</button>
           </div>
-          <div class="sb hide" id="c-sb" style="margin-top:10px"><span class="dot pulse"></span><span id="c-sbt"></span></div>
+          <div class="sb hide" id="c-sb" style="margin-top:10px"><span class="dot pulse"></span><span id="c-sbt" role="status"></span></div>
         </div>
         <div>
+          <div class="fl"><label for="c-mode">Chat mode</label><select id="c-mode"><option value="stream">Streaming chat</option><option value="agent">Agent with tools</option></select></div>
+          <div id="c-agent-options" hidden>
           <label class="toggle"><input type="checkbox" id="c-mem" checked> Holonic Memory (recall + auto-curate)</label>
           <label class="toggle"><input type="checkbox" id="c-code"> Code sandbox tool (metered)</label>
           <div class="fl"><label>Agent (SkillOpt skill)</label><select id="c-agent"><option value="">— none —</option></select></div>
           <div class="fl"><label>Task category</label><input id="c-cat" value="chat"></div>
           <div class="fl"><label>Remote MCP server (optional)</label><input id="c-mcp" placeholder="name=https://server.example/mcp"></div>
-          <div class="fl"><label>Model</label><select id="c-model"><option value="auto">auto (cost-routed)</option></select></div>
-          <div class="brow"><button class="btn bc" onclick="agentReset()">New conversation</button></div>
+          </div>
+          <div class="fl"><label for="c-model">Model</label><select id="c-model"><option value="auto">auto (cost-routed)</option></select></div>
+          <div class="brow"><button class="btn bc" id="c-reset" onclick="agentReset()">New conversation</button></div>
           <div class="mrow">
             <div class="met"><div class="mv g" id="c-turns">0</div><div class="ml">Turns</div></div>
-            <div class="met"><div class="mv c" id="c-calls">0</div><div class="ml">Model calls</div></div>
-            <div class="met"><div class="mv gr" id="c-cost">$0</div><div class="ml">Session cost</div></div>
+            <div class="met"><div class="mv c" id="c-calls">0</div><div class="ml">Agent model calls</div></div>
+            <div class="met"><div class="mv gr" id="c-cost">$0</div><div class="ml">Agent session cost</div></div>
           </div>
           <p class="side-note" style="margin-top:12px">👍 / 👎 score a run for the chosen agent. If the agent had no skill for this category, the run drafted one — a 👍 makes it the agent's skill, and later SkillOpt epochs refine it.</p>
         </div>
@@ -867,10 +870,16 @@ const ERROR_CODES = {
   ACCESS_VALIDATION_UNAVAILABLE: 'OASIS could not check your access just now. Try again in a moment.',
   ACCESS_SESSION_AUTHORITY_UNAVAILABLE: 'OASIS could not check your session just now. Try again in a moment.'
 };
-async function apiJson(url, options = {}, allowedStatuses = []) {
-  let response;
-  try { response = await sandboxWait.request(url, options); }
+async function requestWeb6(url, options) {
+  try { return await sandboxWait.request(url, options); }
   catch (error) { throw new Error('WEB6 request failed: ' + error.message); }
+}
+
+async function apiJson(url, options = {}, allowedStatuses = []) {
+  return readApiJson(await requestWeb6(url, options), allowedStatuses);
+}
+
+async function readApiJson(response, allowedStatuses = []) {
   let data;
   try { data = await response.json(); }
   catch {
@@ -1276,6 +1285,59 @@ window.agentReset = () => {
   document.getElementById('c-cost').textContent = '$0';
 };
 
+async function streamChat(text, model, answer) {
+  sb('c-sb', 'c-sbt', 'Connecting to WEB6 for a streamed reply…');
+  const response = await requestWeb6(`${BASE}/v1/complete/stream`, {
+    method: 'POST',
+    headers: hdrs(),
+    body: JSON.stringify({
+      Provider: 'auto',
+      Model: model,
+      Messages: chat.history.slice(-12).concat({ role: 'user', content: text }),
+      MaxTokens: 600
+    })
+  });
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('text/event-stream')) {
+    await readApiJson(response);
+    throw new Error('WEB6 did not return an event stream.');
+  }
+  if (!response.body) throw new Error('WEB6 returned an empty response stream.');
+
+  sb('c-sb', 'c-sbt', 'Waiting for the first tokens…');
+  let buffer = '';
+  let terminal;
+  let received = false;
+  try {
+    for await (const value of response.body.pipeThrough(new TextDecoderStream())) {
+      buffer += value;
+      const frames = buffer.split('\n\n');
+      buffer = frames.pop();
+      for (const frame of frames) {
+        if (!frame.startsWith('data: ')) continue;
+        const chunk = JSON.parse(frame.slice(6));
+        if (chunk.Delta) {
+          answer.append(document.createTextNode(chunk.Delta));
+          answer.parentElement.scrollTop = answer.parentElement.scrollHeight;
+          if (!received) sb('c-sb', 'c-sbt', 'Receiving the streamed reply…');
+          received = true;
+        }
+        if (chunk.Done) terminal = chunk;
+      }
+    }
+  } catch (error) {
+    if (error.name === 'TimeoutError') throw new Error('The reply timed out. Check the service and try again.');
+    throw error;
+  }
+  if (!terminal) throw new Error('WEB6 closed the stream before the final event.');
+  if (!received) throw new Error('WEB6 completed the stream without reply text.');
+  return terminal;
+}
+
+const chatMode = document.getElementById('c-mode');
+chatMode.addEventListener('change', () => {
+  document.getElementById('c-agent-options').hidden = chatMode.value !== 'agent';
+});
+
 window.agentSend = async () => {
   const input = document.getElementById('c-in');
   const text = input.value.trim();
@@ -1283,10 +1345,20 @@ window.agentSend = async () => {
   input.value = '';
   const userBubble = chatBubble('user', esc(text));
   const send = document.getElementById('c-send');
-  send.disabled = true;
-  sb('c-sb','c-sbt','Agent is working — model steps and tools run server-side…');
+  const reset = document.getElementById('c-reset');
+  send.disabled = reset.disabled = chatMode.disabled = true;
+  let streamedAnswer;
   try {
     await authenticateTestAvatar();
+    if (chatMode.value === 'stream') {
+      streamedAnswer = chatBubble('agent', '');
+      const final = await streamChat(text, document.getElementById('c-model').value, streamedAnswer);
+      chat.history.push({ role: 'user', content: text }, { role: 'assistant', content: streamedAnswer.textContent });
+      document.getElementById('c-turns').textContent = ++chat.turns;
+      sb('c-sb', 'c-sbt', `Done · ${final.Provider}/${final.Model} · ${final.CompletionTokens ?? 'unreported'} output tokens`, 'ok');
+      return;
+    }
+    sb('c-sb','c-sbt','Agent is working — model steps and tools run server-side…');
     const body = {
       task: text, history: chat.history.slice(-12), taskCategory: document.getElementById('c-cat').value.trim() || 'chat',
       model: document.getElementById('c-model').value, provider: 'auto',
@@ -1335,11 +1407,15 @@ window.agentSend = async () => {
     sbh('c-sb');
   } catch (e) {
     userBubble.remove();
+    streamedAnswer?.remove();
     chatBubble('err', esc(e.message));
     sb('c-sb','c-sbt', e.message, 'err');
     if (!input.value) input.value = text;
     throw e;
-  } finally { send.disabled = false; input.focus(); }
+  } finally {
+    send.disabled = reset.disabled = chatMode.disabled = false;
+    input.focus();
+  }
 };
 
 window.agentRate = async (agentHolonId, runId, score, button) => {
@@ -1500,7 +1576,7 @@ function trackAction(name, label, mayChargeOrWrite = false) {
 
 trackAction('signIn', 'Signing in to WEB4…');
 trackAction('loadChatChoices', 'Loading agents and models…');
-trackAction('agentSend', 'Running the agent…', true);
+trackAction('agentSend', 'Sending the chat request…', true);
 trackAction('agentRate', 'Saving feedback…', true);
 trackAction('createGrant', 'Creating a WEB4 grant…', true);
 trackAction('createLinkCode', 'Creating a link code…', true);
