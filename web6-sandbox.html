@@ -1706,7 +1706,7 @@ async function sendChatTurn(turn) {
     chips.push(`<span class="chip">$${Number(r.estimatedCostUSD || 0).toFixed(6)}</span>`);
     const tools = (r.steps || []).flatMap(s => s.toolCalls || []);
     const toolHtml = tools.map(t => `<div class="tool-detail">⚙ ${esc(t.name)}${t.isError ? ' (error)' : ''}\n${esc((t.arguments || '').slice(0, 300))}\n→ ${esc((t.result || '').slice(0, 400))}</div>`).join('');
-    const rate = agent ? `<div class="rate">Rate this run: <button onclick="agentRate('${agent}','${r.runId}',1,this)">👍</button><button onclick="agentRate('${agent}','${r.runId}',0.2,this)">👎</button></div>` : '';
+    const rate = agent ? `<div class="rate">Rate this run: <button aria-label="Rate this run positively" onclick="agentRate('${agent}','${r.runId}',1,this)">👍</button><button aria-label="Rate this run negatively" onclick="agentRate('${agent}','${r.runId}',0.2,this)">👎</button></div>` : '';
     chatBubble('agent', esc(r.finalAnswer || '') + toolHtml + `<div class="trace">${chips.join('')}</div>` + rate);
     if (d.isWarning) sb('c-sb', 'c-sbt', d.message, 'info');
     else sbh('c-sb');
@@ -1724,14 +1724,23 @@ async function sendChatTurn(turn) {
   }
 }
 
-window.agentRate = async (agentHolonId, runId, score, button) => {
+window.agentRate = async (agentHolonId, runId, score, button, idempotencyKey) => {
   const box = button.parentElement;
+  const other = [...box.querySelectorAll('button')].find(control => control !== button);
+  if (other) other.disabled = true;
   try {
-    const d = await apiJson(`${BASE}/v1/agent/feedback`, { method: 'POST', headers: hdrs(), body: JSON.stringify({ agentHolonId, runId, score }) });
-    box.innerHTML = '✓ ' + esc(d.message || 'Rated.');
+    const headers = { ...hdrs(), 'Idempotency-Key': idempotencyKey };
+    const d = await apiJson(`${BASE}/v1/agent/feedback`, {
+      method: 'POST', headers, body: JSON.stringify({ agentHolonId, runId, score })
+    });
+    if (d.result?.score !== score) throw new Error('WEB6 did not confirm the submitted score.');
+    box.setAttribute('role', 'status');
+    box.textContent = '✓ ' + (d.message || 'Rated.');
   } catch (e) {
     sb('c-sb','c-sbt', e.message, 'err');
     throw e;
+  } finally {
+    if (other) other.disabled = false;
   }
 };
 
@@ -1968,7 +1977,8 @@ function trackAction(name, label, mayChargeOrWrite = false) {
     const button = name === 'agentRate' ? args[3]
       : name === 'createGrant' ? document.querySelector(`button[onclick^="createGrant("][onclick*="'${args[1]}'"]`)
       : document.querySelector(`button[onclick^="${name}("]`);
-    return sandboxWait.run(label, button, () => action(...args), mayChargeOrWrite);
+    const actionArgs = name === 'agentRate' ? [...args, crypto.randomUUID()] : args;
+    return sandboxWait.run(label, button, () => action(...actionArgs), mayChargeOrWrite);
   };
 }
 
