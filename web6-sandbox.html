@@ -357,31 +357,29 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
   <div class="panel" id="panel-braid">
     <div class="card">
       <div class="ct">Holonic BRAID — Generator / Solver Split</div>
-      <div class="cs">Generator builds a Mermaid reasoning graph once per task type. Solver executes it for every subsequent query at a fraction of the cost. Plans persist to MongoDB + Solana + IPFS via COSMIC ORM.</div>
+      <div class="cs">Fetch a stored Mermaid reasoning graph for one task type, then ask WEB6 for an answer with BRAID enabled. Graph metadata and completion usage appear separately.</div>
 
       <div class="braid-flow">
         <div class="bn" id="bn-gen">
           <div class="bnl">Generator</div>
-          <div class="bnd">High-tier model. Builds reasoning plan once.</div>
-          <div class="bnm" id="bm-gen-m">claude-sonnet-5 / gpt-4o</div>
+          <div class="bnd">Produces the stored reasoning plan.</div>
         </div>
         <div class="barr" id="barr">→</div>
         <div class="bn" id="bn-sol">
           <div class="bnl">Solver</div>
-          <div class="bnd">Low-cost model. Executes cached plan per query.</div>
-          <div class="bnm" id="bm-sol-m">gpt-4o-mini / gemini-flash</div>
+          <div class="bnd">Answers the selected task using the requested BRAID enrichment.</div>
         </div>
       </div>
 
       <div class="fl">
-        <label>Task Type</label>
+        <label for="b-tt">Task Type</label>
         <select id="b-tt">
           <option>general</option><option>code</option><option>architecture</option>
           <option>reasoning</option><option>writing</option><option>mathematics</option>
         </select>
       </div>
 
-      <div class="sb hide" id="b-sb"><span class="dot pulse"></span><span id="b-sbt"></span></div>
+      <div class="sb hide" id="b-sb"><span class="dot pulse"></span><span id="b-sbt" role="status"></span></div>
 
       <div class="brow">
         <button class="btn bg" onclick="braidFetch()">1 — Fetch Graph</button>
@@ -389,16 +387,15 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
       </div>
 
       <div class="mrow" id="b-met" style="display:none">
-        <div class="met"><div class="mv g" id="bm-cached">-</div><div class="ml">Response Cache</div></div>
         <div class="met"><div class="mv c" id="bm-gm">—</div><div class="ml">Generator Model</div></div>
-        <div class="met"><div class="mv c" id="bm-sm">—</div><div class="ml">Solver Model</div></div>
         <div class="met"><div class="mv" id="bm-v">—</div><div class="ml">Version</div></div>
-        <div class="met"><div class="mv gr" id="bm-runs">—</div><div class="ml">Solver Runs</div></div>
+        <div class="met"><div class="mv gr" id="bm-runs">—</div><div class="ml">Graph Lookups</div></div>
         <div class="met"><div class="mv g" id="bm-acc">—</div><div class="ml">Accuracy</div></div>
       </div>
 
       <div class="mmd" id="b-mmd"></div>
       <div class="out" id="b-out"></div>
+      <div class="out" id="b-solve-metrics"></div>
     </div>
   </div>
 
@@ -776,27 +773,6 @@ process.stdout.write('\n');</div>
   })();
 </script>
 <script type="module">
-// Loaded on first use, so the page still works if the CDN is unreachable.
-let web6ClientClass;
-async function loadWeb6Client() {
-  if (web6ClientClass) return web6ClientClass;
-  let timer;
-  try {
-    const { Web6Client } = await Promise.race([
-      import('https://esm.sh/@oasisomniverse/web6-api@2.1.2'),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error('The SDK download timed out.')), 120000);
-      })
-    ]);
-    web6ClientClass = Web6Client;
-    return Web6Client;
-  } catch (error) {
-    throw new Error('Could not load the WEB6 SDK. ' + error.message);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 const WEB4_BASE = 'https://dev.api.web4.oasisomniverse.one';
 const BASE = 'https://dev.api.web6.oasisomniverse.one';
 // The visitor signs in with their own avatar. Credentials go only to WEB4, are never stored, and the password field is
@@ -827,6 +803,7 @@ window.signIn = async () => {
       throw new Error(authResult?.message || data?.message || `Sign-in failed with HTTP ${response.status}`);
     }
     document.getElementById('jwt').value = avatar.jwtToken;
+    clearBraidView();
     note.textContent = `Signed in as ${avatar.username || user.value.trim()}. Calls are billed to this avatar.`;
     window.loadChatChoices?.();
   } catch (error) {
@@ -840,15 +817,6 @@ window.signIn = async () => {
 document.getElementById('auth-pass').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
 document.getElementById('jwt').addEventListener('change', () => window.loadChatChoices?.());
 
-async function client() {
-  const jwt = document.getElementById('jwt').value.trim();
-  if (!jwt) throw new Error('Sign in with your OASIS avatar first (top of the page).');
-  const Web6Client = await loadWeb6Client();
-  // SDK 2.1+ sends a fresh Idempotency-Key with every billable call.
-  const web6 = new Web6Client({ baseUrl: BASE, fetchImpl: sandboxWait.request });
-  web6.setToken(jwt.startsWith('Bearer ') ? jwt.slice(7) : jwt);
-  return web6;
-}
 function hdrs() {
   const jwt = document.getElementById('jwt').value.trim();
   if (!jwt) throw new Error('Sign in with your OASIS avatar first (top of the page).');
@@ -985,31 +953,51 @@ window.loadPlatformOverview = async () => {
 };
 
 // ─── BRAID ───
-window.braidFetch = async () => {
-  const tt = document.getElementById('b-tt').value;
-  sb('b-sb','b-sbt', `Fetching ${tt} reasoning graph…`);
+const braidTask = document.getElementById('b-tt');
+let braidGraph = null;
+let braidViewRevision = 0;
+
+function clearBraidView() {
+  braidViewRevision++;
+  braidGraph = null;
   document.getElementById('b-met').style.display = 'none';
-  document.getElementById('b-mmd').classList.remove('show');
-  document.getElementById('b-out').classList.remove('show');
+  ['b-mmd', 'b-out', 'b-solve-metrics'].forEach(id => document.getElementById(id).classList.remove('show'));
+  sbh('b-sb');
+}
+braidTask.addEventListener('change', clearBraidView);
+document.getElementById('jwt').addEventListener('input', clearBraidView);
+
+window.braidFetch = async () => {
+  clearBraidView();
+  const revision = braidViewRevision;
+  const taskType = braidTask.value;
+  sb('b-sb','b-sbt', `Fetching the ${taskType} reasoning graph…`);
   try {
-    const d = await apiJson(`${BASE}/v1/holonic-braid/graph/${tt}`, { headers: hdrs() }, [404]);
-    if (!d.result) {
-      sb('b-sb','b-sbt','No graph stored for this task type yet. Run a FAHRN Solve to generate one.','err'); return;
+    const response = await requestWeb6(`${BASE}/v1/holonic-braid/graph/${encodeURIComponent(taskType)}`, { headers: hdrs() });
+    const { result: graph } = await readApiJson(response, [404]);
+    if (revision !== braidViewRevision) return;
+    if (response.status === 404 && graph == null) {
+      sb('b-sb','b-sbt','No reasoning graph is stored for this task type. Choose a task type with a graph.','info');
+      return;
     }
-    const g = d.result;
-    document.getElementById('bm-cached').textContent = 'YES';
-    document.getElementById('bm-gm').textContent = g.generatedByModel || '—';
-    document.getElementById('bm-sm').textContent = 'auto-solver';
-    document.getElementById('bm-v').textContent = g.version ?? '—';
-    document.getElementById('bm-runs').textContent = g.timesReused ?? '-';
-    document.getElementById('bm-acc').textContent = g.avgSolverAccuracy != null ? (g.avgSolverAccuracy*100).toFixed(1)+'%' : '-';
+    if (!graph?.id || graph.taskType !== taskType || !graph.mermaidDiagram?.trim()) {
+      throw new Error('WEB6 did not return a matching reasoning graph.');
+    }
+
+    braidGraph = graph;
+    document.getElementById('bm-gm').textContent = graph.generatedByModel || '—';
+    document.getElementById('bm-v').textContent = graph.version ?? '—';
+    document.getElementById('bm-runs').textContent = graph.timesReused ?? '—';
+    document.getElementById('bm-acc').textContent = Number.isFinite(graph.avgSolverAccuracy)
+      ? (graph.avgSolverAccuracy * 100).toFixed(1) + '%' : '—';
     document.getElementById('b-met').style.display = '';
-    document.getElementById('bn-gen').className = 'bn gen';
-    document.getElementById('bn-sol').className = 'bn sol';
-    document.getElementById('barr').className = 'barr lit';
-    if (g.mermaidDiagram) showMmd('b-mmd', g.mermaidDiagram);
-    sb('b-sb','b-sbt',`Graph found - v${g.version}, reused ${g.timesReused??0} times, accuracy ${g.avgSolverAccuracy!=null?(g.avgSolverAccuracy*100).toFixed(1)+'%':'n/a'}`,'ok');
-  } catch(e) { sb('b-sb','b-sbt','Error: '+e.message,'err'); throw e; }
+    showMmd('b-mmd', graph.mermaidDiagram);
+    sb('b-sb','b-sbt',`Graph loaded for ${taskType}.`,'ok');
+  } catch (error) {
+    if (revision !== braidViewRevision) return;
+    sb('b-sb','b-sbt', 'Error: ' + error.message, 'err');
+    throw error;
+  }
 };
 
 window.braidSolve = async () => {
@@ -1022,29 +1010,48 @@ window.braidSolve = async () => {
     writing: 'Rewrite this sentence to be clearer and more concise: The system is able to make use of cached plans in order to reduce the amount of repeated work.',
     mathematics: 'Calculate 18 × 7 and show the single arithmetic step.'
   };
-  sb('b-sb','b-sbt','Calling web6.completion.complete() with UseHolonicBraid=true…');
+  const revision = braidViewRevision;
   document.getElementById('b-out').classList.remove('show');
+  document.getElementById('b-solve-metrics').classList.remove('show');
   try {
-    const response = await (await client()).completion.complete({
-      Provider: 'OpenServ', Model: 'gpt-5.4-mini',
-      Messages: [
-        { Role: 'system', Content: 'Provide a concise, auditable answer and follow the user request exactly.' },
-        { Role: 'user', Content: sampleProblems[tt] }
-      ],
-      UseHolonicBraid: true, UseFAHRN: false, FahrnTaskType: tt,
-      CacheTtlSeconds: 0,
-      Routing: { Priority: 'cost', Fallback: false, UseOpenServ: true },
+    const headers = hdrs();
+    if (braidGraph?.taskType !== tt) throw new Error('Fetch a reasoning graph for this task type before solving.');
+
+    sb('b-sb','b-sbt','Requesting a WEB6 completion with the BRAID graph enabled…');
+    const { result } = await apiJson(`${BASE}/v1/complete`, {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        Provider: 'auto', Model: 'auto',
+        Messages: [
+          { Role: 'system', Content: 'Provide a concise, auditable answer and follow the user request exactly.' },
+          { Role: 'user', Content: sampleProblems[tt] }
+        ],
+        UseHolonicBraid: true, UseFAHRN: false, FahrnTaskType: tt,
+        CacheTtlSeconds: 0, Routing: { Priority: 'cost' }
+      })
     });
-    if (response.isError || !response.result) throw new Error(response.message || 'Completion failed.');
-    const result = response.result;
-    document.getElementById('bm-cached').textContent = result.fromCache ? 'HIT' : 'MISS';
-    document.getElementById('bm-gm').textContent = result.model || '-';
-    document.getElementById('bm-sm').textContent = result.model || '-';
-    document.getElementById('b-met').style.display = '';
-    show('b-out', result.content || JSON.stringify(result, null, 2));
-    const tokens = (result.promptTokens ?? 0) + (result.completionTokens ?? 0);
-    sb('b-sb','b-sbt',`Done - ${tokens} tokens - $${(result.estimatedCostUSD??0).toFixed(5)} - ${result.provider}/${result.model}`,'ok');
-  } catch(e) { sb('b-sb','b-sbt','Error: '+e.message,'err'); throw e; }
+    if (revision !== braidViewRevision) return;
+    if (typeof result?.content !== 'string' || !result.content.trim()) {
+      throw new Error('WEB6 did not return an answer.');
+    }
+
+    show('b-out', result.content);
+    const receipt = {
+      provider: result.provider,
+      model: result.model,
+      promptTokens: result.promptTokens,
+      completionTokens: result.completionTokens,
+      estimatedCostUsd: result.estimatedCostUSD,
+      responseCache: result.fromCache,
+      requestedBraidTaskType: tt
+    };
+    show('b-solve-metrics', JSON.stringify(receipt, null, 2));
+    sb('b-sb','b-sbt','Completion received. The endpoint does not report whether it applied the graph.','ok');
+  } catch (error) {
+    if (revision !== braidViewRevision) return;
+    sb('b-sb','b-sbt', 'Error: ' + error.message, 'err');
+    throw error;
+  }
 };
 
 // ─── FAHRN ───
@@ -1655,7 +1662,7 @@ trackAction('createLinkCode', 'Creating a link code…', true);
 trackAction('listBindings', 'Loading linked chats…');
 trackAction('createSchedule', 'Saving the schedule…', true);
 trackAction('listSchedules', 'Loading schedules and recent runs…');
-trackAction('braidFetch', 'Fetching the BRAID graph…');
+trackAction('braidFetch', 'Fetching the BRAID graph…', true);
 trackAction('braidSolve', 'Running BRAID…', true);
 trackAction('loadOpenServCatalog', 'Loading the OpenServ catalog…');
 trackAction('listAgents', 'Loading agents…');
