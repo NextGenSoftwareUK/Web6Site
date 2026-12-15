@@ -339,15 +339,15 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
     <div class="card">
       <div class="ct">WEB6 Development Platform Readiness</div>
       <div class="cs">Checks the deployed API, approved model catalogue, provider registry, OpenServ catalogue, FAHRN agents, and this avatar's usage ledger in one live pass.</div>
-      <div class="sb hide" id="p-sb"><span class="dot pulse"></span><span id="p-sbt"></span></div>
+      <div class="sb hide" id="p-sb"><span class="dot pulse"></span><span id="p-sbt" role="status"></span></div>
       <div class="brow"><button class="btn bc" onclick="loadPlatformOverview()">Run Readiness Check</button></div>
       <div class="mrow" id="p-met" style="display:none">
         <div class="met"><div class="mv g" id="pm-version">—</div><div class="ml">API Version</div></div>
-        <div class="met"><div class="mv c" id="pm-models">—</div><div class="ml">Approved Models</div></div>
+        <div class="met"><div class="mv c" id="pm-models">—</div><div class="ml">Catalogue Models</div></div>
         <div class="met"><div class="mv" id="pm-providers">—</div><div class="ml">Providers</div></div>
         <div class="met"><div class="mv gr" id="pm-openserv">—</div><div class="ml">OpenServ Models</div></div>
         <div class="met"><div class="mv" id="pm-agents">—</div><div class="ml">FAHRN Agents</div></div>
-        <div class="met"><div class="mv" id="pm-usage">—</div><div class="ml">Usage Ledger</div></div>
+        <div class="met"><div class="mv" id="pm-usage">—</div><div class="ml">Usage Plan</div></div>
       </div>
       <div class="out" id="p-out"></div>
     </div>
@@ -920,52 +920,67 @@ window.sw = (name, btn) => {
 
 // ─── PLATFORM READINESS ───
 window.loadPlatformOverview = async () => {
-  sb('p-sb','p-sbt','Checking WEB6 development services…');
-  document.getElementById('p-met').style.display = 'none';
-  document.getElementById('p-out').classList.remove('show');
-
-  if (!document.getElementById('jwt').value.trim()) {
-    try {
-      const h = await apiJson(`${BASE}/v1/health`);
-      document.getElementById('pm-version').textContent = h.version || '—';
-      sb('p-sb','p-sbt',`WEB6 ${h.version || ''} is up. Sign in with your OASIS avatar to check models, providers, agents and usage.`,'info');
-    } catch (e) { sb('p-sb','p-sbt','Error: ' + e.message,'err'); throw e; }
-    return;
+  const metrics = document.getElementById('p-met');
+  const statuses = document.getElementById('p-out');
+  const health = {
+    path: '/v1/health', metric: 'pm-version',
+    value: data => data.status === 'ok' && typeof data.version === 'string' && data.version.trim() ? data.version : null
+  };
+  const checks = { health };
+  const signedIn = Boolean(document.getElementById('jwt').value.trim());
+  if (signedIn) {
+    const headers = hdrs();
+    Object.assign(checks, {
+      models: { path: '/v1/models', metric: 'pm-models', value: data => data.total, headers },
+      providers: { path: '/v1/providers', metric: 'pm-providers', value: data => data.total, headers },
+      openServ: { path: '/v1/openserv/models', metric: 'pm-openserv', value: data => Array.isArray(data) ? data.length : null, headers },
+      agents: { path: '/v1/reasoning-network/agents', metric: 'pm-agents', value: data => Array.isArray(data.result) ? data.result.length : null, headers },
+      usage: { path: '/v1/usage', metric: 'pm-usage', value: data => data.planId, headers }
+    });
   }
-  const checks = {
-    health: [`${BASE}/v1/health`, {}],
-    models: [`${BASE}/v1/models`, { headers:hdrs() }],
-    providers: [`${BASE}/v1/providers`, { headers:hdrs() }],
-    openServ: [`${BASE}/v1/openserv/models`, { headers:hdrs() }],
-    agents: [`${BASE}/v1/reasoning-network/agents`, { headers:hdrs() }],
-    usage: [`${BASE}/v1/usage`, { headers:hdrs() }]
-  };
+
+  metrics.querySelectorAll('.mv').forEach(element => { element.textContent = '—'; });
+  metrics.style.display = 'none';
+  statuses.classList.remove('show');
+  sb('p-sb','p-sbt','Checking WEB6 availability…');
+
   const entries = Object.entries(checks);
-  const settled = await Promise.allSettled(entries.map(([, [url, options]]) => apiJson(url, options)));
-  const values = Object.fromEntries(entries.map(([name], index) => [name, settled[index].status === 'fulfilled' ? settled[index].value : null]));
-  const errors = Object.fromEntries(entries.flatMap(([name], index) => settled[index].status === 'rejected' ? [[name, settled[index].reason.message]] : []));
+  let completed = 0;
+  const results = await Promise.all(entries.map(async ([name, check]) => {
+    const metric = document.getElementById(check.metric);
+    try {
+      const data = await apiJson(BASE + check.path, { headers: check.headers });
+      const value = data && check.value(data);
+      const valid = name === 'health' || name === 'usage'
+        ? typeof value === 'string' && value.trim()
+        : Number.isInteger(value) && value >= 0;
+      if (!valid) {
+        throw new Error(`Invalid response from ${check.path}.`);
+      }
+      metric.textContent = value;
+      return { name, path: check.path, value };
+    } catch (error) {
+      metric.textContent = 'Error';
+      return { name, path: check.path, error: error.message };
+    } finally {
+      completed++;
+      if (completed < entries.length) sb('p-sb','p-sbt',`Checked ${completed} of ${entries.length} WEB6 endpoints…`);
+    }
+  }));
 
-  document.getElementById('pm-version').textContent = values.health?.version || '—';
-  document.getElementById('pm-models').textContent = values.models?.total ?? values.models?.models?.length ?? '—';
-  document.getElementById('pm-providers').textContent = values.providers?.total ?? values.providers?.providers?.length ?? '—';
-  document.getElementById('pm-openserv').textContent = Array.isArray(values.openServ) ? values.openServ.length : (values.openServ?.result?.length ?? '—');
-  document.getElementById('pm-agents').textContent = values.agents?.result?.length ?? '—';
-  document.getElementById('pm-usage').textContent = values.usage ? 'OK' : 'ERROR';
-  document.getElementById('p-met').style.display = '';
-
-  const diagnostics = {
-    healthy: Object.keys(errors).length === 0,
-    checks: Object.fromEntries(entries.map(([name], index) => [name, settled[index].status])),
-    errors
-  };
-  show('p-out', JSON.stringify(diagnostics, null, 2));
-  if (Object.keys(errors).length) {
-    const message = 'Readiness check failed for: ' + Object.keys(errors).join(', ') + '. See the diagnostics for details.';
+  metrics.style.display = '';
+  const failures = results.filter(result => result.error);
+  show('p-out', JSON.stringify({ scope: signedIn ? 'signed-in' : 'public', checks: results }, null, 2));
+  if (failures.length) {
+    const message = 'Readiness check failed for: ' + failures.map(result => result.name).join(', ') + '. See the diagnostics for details.';
     sb('p-sb','p-sbt',message,'err');
     throw new Error(message);
-  } else {
-    sb('p-sb','p-sbt','All WEB6 development readiness checks passed.','ok');
   }
+
+  const message = signedIn
+    ? 'All WEB6 development readiness checks passed.'
+    : 'Public WEB6 health check passed. Sign in to check models, providers, agents and usage.';
+  sb('p-sb','p-sbt',message,'ok');
 };
 
 // ─── BRAID ───
