@@ -1,0 +1,27 @@
+name: WEB6 sandbox syntax
+
+on:
+  push:
+    branches: [main, 'work/nova-track10']
+    paths:
+      - web6-sandbox.html
+      - tests/e2e/check-sandbox-syntax.py
+      - .github/workflows/web6-sandbox-syntax.yml
+  pull_request:
+    paths:
+      - web6-sandbox.html
+      - tests/e2e/check-sandbox-syntax.py
+      - .github/workflows/web6-sandbox-syntax.yml
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python3 tests/e2e/check-sandbox-syntax.py
