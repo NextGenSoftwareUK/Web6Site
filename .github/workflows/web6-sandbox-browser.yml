@@ -21,7 +21,11 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
     defaults:
       run:
         working-directory: tests/e2e
@@ -32,12 +36,12 @@ jobs:
           node-version: '24'
       - run: python check-sandbox-syntax.py
       - run: npm ci
-      - run: npx --no-install playwright install --with-deps chromium
+      - run: npx --no-install playwright install --with-deps ${{ matrix.engine }}
       - id: browser_tests
-        run: npm test
+        run: npm test -- --project="${{ matrix.engine }}-*"
       - uses: actions/upload-artifact@v4
         if: always() && (steps.browser_tests.outcome == 'success' || steps.browser_tests.outcome == 'failure')
         with:
-          name: web6-sandbox-browser
+          name: web6-sandbox-browser-${{ matrix.engine }}
           path: tests/e2e/test-results/
           if-no-files-found: error

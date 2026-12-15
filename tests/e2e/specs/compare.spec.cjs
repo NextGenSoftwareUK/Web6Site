@@ -1,6 +1,6 @@
 const { test, expect } = require('../fixtures.cjs');
 
-test('shows the sourced comparison and keeps the WEB6 column reachable', async ({ page, isMobile }) => {
+test('shows the sourced comparison and keeps the WEB6 column reachable', async ({ page }, testInfo) => {
   await page.goto('/web6-sandbox.html');
   await page.getByRole('tab', { name: 'vs Router & Hermes' }).click();
   const panel = page.locator('#panel-compare');
@@ -23,7 +23,7 @@ test('shows the sourced comparison and keeps the WEB6 column reachable', async (
     await expect(panel.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
   }
 
-  if (isMobile) {
+  if (testInfo.project.metadata.size === 'phone') {
     const region = panel.getByRole('region', { name: 'Platform feature comparison' });
     await expect(region).toHaveAttribute('tabindex', '0');
     expect(await region.evaluate(element => {

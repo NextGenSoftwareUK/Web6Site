@@ -39,7 +39,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
 .auth-note{flex-basis:100%;font-size:12px;color:var(--text)}.auth-note a{color:var(--cyan);text-decoration:none}
 
 .tabs-row{max-width:900px;width:calc(100% - 56px);margin:0 auto;border-bottom:1px solid var(--border)}
-.tabs{display:flex;gap:2px}
+.tabs{display:flex;gap:2px;overflow-x:auto}
 .tab{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:.1em;color:var(--text);background:none;border:none;border-bottom:2px solid transparent;padding:9px 17px;cursor:pointer;transition:color .2s,border-color .2s;text-transform:uppercase}
 .tab:hover{color:var(--textb)}.tab.active{color:var(--gold);border-bottom-color:var(--gold)}
 
@@ -133,7 +133,6 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
   .cgrid{grid-template-columns:1fr}
   .braid-flow{grid-template-columns:1fr;gap:8px}
   .barr{transform:rotate(90deg)}
-  .tabs{overflow-x:auto}
   .panels,.tabs-row,.auth-card{width:calc(100% - 24px)}
   .hero{padding:96px 16px 28px}
 }
@@ -191,7 +190,8 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
   <input type="password" id="auth-pass" autocomplete="current-password" placeholder="Password">
   <button class="btn bg" id="auth-btn" onclick="signIn()">Sign in</button>
   <input type="password" id="jwt" autocomplete="off" placeholder="…or paste a WEB4 JWT">
-  <div class="auth-note" id="auth-note">Your credentials go only to <code>dev.api.web4.oasisomniverse.one</code> to sign in; the returned JWT is sent only to <code>dev.api.web6.oasisomniverse.one</code>. Nothing is stored, and every call is billed to your own avatar. No account? <a href="https://oportal.oasisomniverse.one/signup" style="color:var(--cyan)">Create one free</a>.</div>
+  <div class="auth-note" id="auth-note">Your credentials go only to <code>dev.api.web4.oasisomniverse.one</code> to sign in; the returned JWT is sent only to <code>dev.api.web6.oasisomniverse.one</code>. WEB6 calls use the signed-in avatar’s allowance. No account? <a href="https://oportal.oasisomniverse.one/signup" style="color:var(--cyan)">Create one free</a>.</div>
+  <div class="auth-note" id="auth-feedback" role="status"></div>
 </div>
 
 <div class="tabs-row">
@@ -341,7 +341,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
       <div class="ct">WEB6 Development Platform Readiness</div>
       <div class="cs">Checks the deployed API, approved model catalogue, provider registry, OpenServ catalogue, FAHRN agents, and this avatar's usage ledger in one live pass.</div>
       <div class="sb hide" id="p-sb"><span class="dot pulse"></span><span id="p-sbt" role="status"></span></div>
-      <div class="brow"><button class="btn bc" onclick="loadPlatformOverview()">Run Readiness Check</button></div>
+      <div class="brow"><button class="btn bc" id="p-run" onclick="loadPlatformOverview()">Run Readiness Check</button></div>
       <div class="mrow" id="p-met" style="display:none">
         <div class="met"><div class="mv g" id="pm-version">—</div><div class="ml">API Version</div></div>
         <div class="met"><div class="mv c" id="pm-models">—</div><div class="ml">Catalogue Models</div></div>
@@ -787,15 +787,17 @@ async function authenticateTestAvatar() {
 window.signIn = async () => {
   const user = document.getElementById('auth-user');
   const pass = document.getElementById('auth-pass');
-  const note = document.getElementById('auth-note');
+  const note = document.getElementById('auth-feedback');
   const button = document.getElementById('auth-btn');
-  if (!user.value.trim() || !pass.value) { note.textContent = 'Enter your username and password.'; (user.value.trim() ? pass : user).focus(); return; }
+  const username = user.value.trim();
+  if (!username || !pass.value) { note.textContent = 'Enter your username and password.'; (username ? pass : user).focus(); return; }
   button.disabled = true;
+  note.textContent = 'Authenticating with development WEB4…';
   try {
     const response = await sandboxWait.request(`${WEB4_BASE}/api/avatar/authenticate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({ username: user.value.trim(), password: pass.value })
+      body: JSON.stringify({ username, password: pass.value })
     });
     const data = await response.json().catch(() => { throw new Error(`WEB4 returned HTTP ${response.status} with no details.`); });
     const authResult = data?.result;
@@ -806,7 +808,7 @@ window.signIn = async () => {
     document.getElementById('jwt').value = avatar.jwtToken;
     clearBraidView();
     clearChannelSession();
-    note.textContent = `Signed in as ${avatar.username || user.value.trim()}. Calls are billed to this avatar.`;
+    note.textContent = `Signed in as ${avatar.username || username}. Calls are billed to this avatar.`;
     window.loadChatChoices?.();
   } catch (error) {
     note.textContent = 'Sign-in failed: ' + error.message;
@@ -892,67 +894,73 @@ window.sw = (name, btn) => {
 
 // ─── PLATFORM READINESS ───
 window.loadPlatformOverview = async () => {
-  const metrics = document.getElementById('p-met');
-  const statuses = document.getElementById('p-out');
-  const health = {
-    path: '/v1/health', metric: 'pm-version',
-    value: data => data.status === 'ok' && typeof data.version === 'string' && data.version.trim() ? data.version : null
-  };
-  const checks = { health };
-  const signedIn = Boolean(document.getElementById('jwt').value.trim());
-  if (signedIn) {
-    const headers = hdrs();
-    Object.assign(checks, {
-      models: { path: '/v1/models', metric: 'pm-models', value: data => data.total, headers },
-      providers: { path: '/v1/providers', metric: 'pm-providers', value: data => data.total, headers },
-      openServ: { path: '/v1/openserv/models', metric: 'pm-openserv', value: data => Array.isArray(data) ? data.length : null, headers },
-      agents: { path: '/v1/reasoning-network/agents', metric: 'pm-agents', value: data => Array.isArray(data.result) ? data.result.length : null, headers },
-      usage: { path: '/v1/usage', metric: 'pm-usage', value: data => data.planId, headers }
-    });
-  }
-
-  metrics.querySelectorAll('.mv').forEach(element => { element.textContent = '—'; });
-  metrics.style.display = 'none';
-  statuses.classList.remove('show');
-  sb('p-sb','p-sbt','Checking WEB6 availability…');
-
-  const entries = Object.entries(checks);
-  let completed = 0;
-  const results = await Promise.all(entries.map(async ([name, check]) => {
-    const metric = document.getElementById(check.metric);
-    try {
-      const data = await apiJson(BASE + check.path, { headers: check.headers });
-      const value = data && check.value(data);
-      const valid = name === 'health' || name === 'usage'
-        ? typeof value === 'string' && value.trim()
-        : Number.isInteger(value) && value >= 0;
-      if (!valid) {
-        throw new Error(`Invalid response from ${check.path}.`);
-      }
-      metric.textContent = value;
-      return { name, path: check.path, value };
-    } catch (error) {
-      metric.textContent = 'Error';
-      return { name, path: check.path, error: error.message };
-    } finally {
-      completed++;
-      if (completed < entries.length) sb('p-sb','p-sbt',`Checked ${completed} of ${entries.length} WEB6 endpoints…`);
+  const button = document.getElementById('p-run');
+  button.disabled = true;
+  try {
+    const metrics = document.getElementById('p-met');
+    const statuses = document.getElementById('p-out');
+    const health = {
+      path: '/v1/health', metric: 'pm-version',
+      value: data => data.status === 'ok' && typeof data.version === 'string' && data.version.trim() ? data.version : null
+    };
+    const checks = { health };
+    const signedIn = Boolean(document.getElementById('jwt').value.trim());
+    if (signedIn) {
+      const headers = hdrs();
+      Object.assign(checks, {
+        models: { path: '/v1/models', metric: 'pm-models', value: data => data.total, headers },
+        providers: { path: '/v1/providers', metric: 'pm-providers', value: data => data.total, headers },
+        openServ: { path: '/v1/openserv/models', metric: 'pm-openserv', value: data => Array.isArray(data) ? data.length : null, headers },
+        agents: { path: '/v1/reasoning-network/agents', metric: 'pm-agents', value: data => Array.isArray(data.result) ? data.result.length : null, headers },
+        usage: { path: '/v1/usage', metric: 'pm-usage', value: data => data.planId, headers }
+      });
     }
-  }));
 
-  metrics.style.display = '';
-  const failures = results.filter(result => result.error);
-  show('p-out', JSON.stringify({ scope: signedIn ? 'signed-in' : 'public', checks: results }, null, 2));
-  if (failures.length) {
-    const message = 'Readiness check failed for: ' + failures.map(result => result.name).join(', ') + '. See the diagnostics for details.';
-    sb('p-sb','p-sbt',message,'err');
-    throw new Error(message);
+    metrics.querySelectorAll('.mv').forEach(element => { element.textContent = '—'; });
+    metrics.style.display = 'none';
+    statuses.classList.remove('show');
+    sb('p-sb','p-sbt','Checking WEB6 availability…');
+
+    const entries = Object.entries(checks);
+    let completed = 0;
+    const results = await Promise.all(entries.map(async ([name, check]) => {
+      const metric = document.getElementById(check.metric);
+      try {
+        const data = await apiJson(BASE + check.path, { headers: check.headers });
+        const value = data && check.value(data);
+        const valid = name === 'health' || name === 'usage'
+          ? typeof value === 'string' && value.trim()
+          : Number.isInteger(value) && value >= 0;
+        if (!valid) {
+          throw new Error(`Invalid response from ${check.path}.`);
+        }
+        metric.textContent = value;
+        return { name, path: check.path, value };
+      } catch (error) {
+        metric.textContent = 'Error';
+        return { name, path: check.path, error: error.message };
+      } finally {
+        completed++;
+        if (completed < entries.length) sb('p-sb','p-sbt',`Checked ${completed} of ${entries.length} WEB6 endpoints…`);
+      }
+    }));
+
+    metrics.style.display = '';
+    const failures = results.filter(result => result.error);
+    show('p-out', JSON.stringify({ scope: signedIn ? 'signed-in' : 'public', checks: results }, null, 2));
+    if (failures.length) {
+      const message = 'Readiness check failed for: ' + failures.map(result => result.name).join(', ') + '. See the diagnostics for details.';
+      sb('p-sb','p-sbt',message,'err');
+      throw new Error(message);
+    }
+
+    const message = signedIn
+      ? 'All WEB6 development readiness checks passed.'
+      : 'Public WEB6 health check passed. Sign in to check models, providers, agents and usage.';
+    sb('p-sb','p-sbt',message,'ok');
+  } finally {
+    button.disabled = false;
   }
-
-  const message = signedIn
-    ? 'All WEB6 development readiness checks passed.'
-    : 'Public WEB6 health check passed. Sign in to check models, providers, agents and usage.';
-  sb('p-sb','p-sbt',message,'ok');
 };
 
 // ─── BRAID ───

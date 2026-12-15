@@ -2,6 +2,18 @@ const { defineConfig, devices } = require('@playwright/test');
 const path = require('node:path');
 const baseURL = 'http://127.0.0.1:4176';
 
+const engines = [
+  ['chromium', 'Desktop Chrome'],
+  ['firefox', 'Desktop Firefox'],
+  ['webkit', 'Desktop Safari'],
+];
+const desktop = { width: 1440, height: 900 };
+const sizes = [
+  ['desktop', { viewport: desktop, screen: desktop }],
+  ['tablet', devices['iPad (gen 7)']],
+  ['phone', devices['Pixel 7']],
+];
+
 module.exports = defineConfig({
   testDir: 'specs',
   forbidOnly: Boolean(process.env.CI),
@@ -13,8 +25,17 @@ module.exports = defineConfig({
     cwd: path.resolve(__dirname, '../..'),
     url: baseURL + '/web6-sandbox.html',
   },
-  projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
-  ],
+  projects: engines.flatMap(([browserName, desktopDevice]) => sizes.map(([size, device]) => ({
+    name: browserName + '-' + size,
+    metadata: { size },
+    use: {
+      ...devices[desktopDevice],
+      browserName,
+      viewport: device.viewport,
+      screen: device.screen,
+      deviceScaleFactor: device.deviceScaleFactor ?? 1,
+      hasTouch: device.hasTouch ?? false,
+      isMobile: browserName !== 'firefox' && (device.isMobile ?? false),
+    },
+  }))),
 });
