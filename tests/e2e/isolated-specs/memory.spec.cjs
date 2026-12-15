@@ -1,10 +1,28 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { test, expect } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, signIn } = require('../isolated-fixtures.cjs');
 
-test('opens Earth memory, creates a private user holon and reports empty propagation', async ({ page }) => {
+async function memoryRequest(path, token, method = 'GET', body) {
+  const response = await fetch('http://127.0.0.1:18081/v1/holonic-memory' + path, {
+    method,
+    headers: {
+      Authorization: 'Bearer ' + token,
+      ...(body ? { 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    redirect: 'error',
+    signal: AbortSignal.timeout(10000),
+  });
+  const payload = await response.json();
+  expect(response.status, method + ' ' + path + ': ' + (payload.message ?? '')).toBe(200);
+  expect(payload.isError).toBe(false);
+  return payload.result;
+}
+
+test('creates a private holon and propagates only memory permitted by its membrane', async ({ page }) => {
   const avatar = await createAvatar();
   const hostedAttempts = await signIn(page, avatar);
   await page.getByRole('tab', { name: 'Memory Hierarchy', exact: true }).click();
@@ -43,5 +61,27 @@ test('opens Earth memory, creates a private user holon and reports empty propaga
     () => expect(memoryStage).toHaveText('Propagating permitted memories…'));
   expect((await propagation.json()).result).toBe(0);
   await expect(memoryStage).toContainText('No memories propagated.');
+
+  const ownedPath = '/holons/' + user.id;
+  const earthPath = '/holons/' + earth.id;
+  const approvedWord = 'approved' + randomUUID().replaceAll('-', '');
+  const privateWord = 'private' + randomUUID().replaceAll('-', '');
+  for (const [fieldName, value] of [[approvedWord, approvedWord], [privateWord, privateWord]]) {
+    expect(await memoryRequest(ownedPath + '/memory', avatar.jwt, 'POST', {
+      fieldName, value, retentionPolicy: 'Persistent',
+    })).toBe(true);
+  }
+  expect(await memoryRequest(ownedPath + '/membrane-rule', avatar.jwt, 'PUT', {
+    fieldsAllowedToPropagate: [approvedWord],
+  })).toBe(true);
+  const copied = await observePendingAction(page, '/web6/v1/holonic-memory' + ownedPath + '/propagate-up',
+    page.getByRole('button', { name: 'Propagate Up' }),
+    () => expect(memoryStage).toHaveText('Propagating permitted memories…'));
+  expect((await copied.json()).result).toBe(1);
+  await expect(memoryStage).toHaveText('1 memory item propagated across up to 3 parent levels.');
+  const visible = await memoryRequest(earthPath + '/memory/search?q=' + approvedWord, avatar.jwt);
+  expect(visible.some(({ item }) => item.fieldName === approvedWord && item.value === approvedWord)).toBe(true);
+  const excluded = await memoryRequest(earthPath + '/memory/search?q=' + privateWord, avatar.jwt);
+  expect(excluded.some(({ item }) => item.fieldName === privateWord || item.value === privateWord)).toBe(false);
   expect(hostedAttempts).toEqual([]);
 });

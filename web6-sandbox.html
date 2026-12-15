@@ -1454,7 +1454,7 @@ window.propagate = async () => {
     if (!Number.isInteger(result) || result < 0) throw new Error('WEB6 did not return a valid propagation count.');
     const message = result === 0
       ? 'No memories propagated. Check the parent hierarchy and the membrane rule.'
-      : `${result} memory items propagated across up to 3 parent levels.`;
+      : `${result} memory item${result === 1 ? '' : 's'} propagated across up to 3 parent levels.`;
     sb('mw-sb','mw-sbt',message,'ok');
   } catch (error) {
     if (sessionRevision !== avatarRevision) return;
