@@ -699,6 +699,7 @@ const response = await fetch('https://dev.api.web6.oasisomniverse.one/v1/complet
   body: JSON.stringify({
     Provider: 'auto',
     Messages: [{ Role: 'user', Content: 'Explain server-sent events in three sentences.' }],
+    Tools: [],
   }),
 });
 if (!response.ok) throw new Error(`WEB6 streaming completion: HTTP ${response.status}`);
@@ -1558,6 +1559,7 @@ async function streamChat(turn, answer) {
       Provider: 'auto',
       Model: turn.model,
       Messages: turn.history.concat({ role: 'user', content: turn.text }),
+      Tools: [],
       MaxTokens: 600
     })
   });
