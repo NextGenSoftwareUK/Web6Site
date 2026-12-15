@@ -837,6 +837,7 @@ window.signIn = async () => {
   const note = document.getElementById('auth-feedback');
   const username = user.value.trim();
   if (!username || !pass.value) { note.textContent = 'Enter your username and password.'; (username ? pass : user).focus(); return; }
+  const sessionRevision = avatarRevision;
   note.textContent = 'Authenticating with development WEB4…';
   try {
     const response = await sandboxWait.request(`${WEB4_BASE}/api/avatar/authenticate`, {
@@ -845,19 +846,18 @@ window.signIn = async () => {
       body: JSON.stringify({ username, password: pass.value })
     });
     const data = await response.json().catch(() => { throw new Error(`WEB4 returned HTTP ${response.status} with no details.`); });
+    if (sessionRevision !== avatarRevision) return;
     const authResult = data?.result;
     const avatar = authResult?.result;
     if (!response.ok || authResult?.isError || !avatar?.jwtToken) {
       throw new Error(authResult?.message || data?.message || `Sign-in failed with HTTP ${response.status}`);
     }
     document.getElementById('jwt').value = avatar.jwtToken;
-    clearBraidView();
-    clearChannelSession();
-    clearScheduleSession();
-    window.agentReset();
+    resetAvatarView();
     note.textContent = `Signed in as ${avatar.username || username}. Calls are billed to this avatar.`;
     window.loadChatChoices?.();
   } catch (error) {
+    if (sessionRevision !== avatarRevision) return;
     note.textContent = 'Sign-in failed: ' + error.message;
     throw error;
   } finally {
@@ -865,10 +865,19 @@ window.signIn = async () => {
   }
 };
 document.getElementById('auth-pass').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
-document.getElementById('jwt').addEventListener('change', () => {
+let avatarRevision = 0;
+function resetAvatarView() {
+  avatarRevision++;
+  document.getElementById('auth-feedback').textContent = '';
+  clearBraidView();
+  clearChannelSession();
+  clearScheduleSession();
+  clearMemorySession();
   window.agentReset();
-  window.loadChatChoices?.();
-});
+  sandboxWait.clearFailure();
+}
+document.getElementById('jwt').addEventListener('input', resetAvatarView);
+document.getElementById('jwt').addEventListener('change', () => window.loadChatChoices?.());
 
 function currentBearer() {
   const jwt = document.getElementById('jwt').value.trim();
@@ -1019,7 +1028,6 @@ function clearBraidView() {
   sbh('b-sb');
 }
 braidTask.addEventListener('change', clearBraidView);
-document.getElementById('jwt').addEventListener('input', clearBraidView);
 
 window.braidFetch = async () => {
   clearBraidView();
@@ -1220,6 +1228,22 @@ const LEVELS = [
 ];
 const hids = {}, hstored = new Set();
 
+function clearMemorySession() {
+  for (const level of Object.keys(hids)) delete hids[level];
+  hstored.clear();
+  for (const id of ['m-hid', 'm-field', 'm-val', 'm-query']) {
+    const input = document.getElementById(id);
+    input.value = input.defaultValue;
+  }
+  document.getElementById('m-ret').selectedIndex = 0;
+  const output = document.getElementById('m-out');
+  output.replaceChildren();
+  output.classList.remove('show');
+  sbh('m-sb');
+  sbh('mw-sb');
+  drawTree(null);
+}
+
 function drawTree(active) {
   document.getElementById('htree').innerHTML = LEVELS.map(h => {
     const isA = h.l === active, isS = hstored.has(h.l);
@@ -1246,8 +1270,9 @@ function requireMemoryHolonId(id) {
   return id;
 }
 
-async function loadEarthHolon(headers) {
+async function loadEarthHolon(headers, sessionRevision) {
   const { result } = await apiJson(`${BASE}/v1/holonic-memory/earth`, { headers });
+  if (sessionRevision !== avatarRevision) return null;
   if (!result?.id) throw new Error('WEB6 did not return the Earth holon ID.');
   hids.Earth = requireMemoryHolonId(result.id);
   drawTree('Earth');
@@ -1255,33 +1280,47 @@ async function loadEarthHolon(headers) {
 }
 
 window.loadEarth = async () => {
+  const sessionRevision = avatarRevision;
   sb('m-sb','m-sbt','Loading Earth holon…');
   try {
-    const id = await loadEarthHolon(hdrs());
+    const id = await loadEarthHolon(hdrs(), sessionRevision);
+    if (id == null) return;
     sb('m-sb','m-sbt',`Earth holon: ${id}`,'ok');
-  } catch(e) { sb('m-sb','m-sbt','Error: '+e.message,'err'); throw e; }
+  } catch (error) {
+    if (sessionRevision !== avatarRevision) return;
+    sb('m-sb','m-sbt', 'Error: ' + error.message, 'err');
+    throw error;
+  }
 };
 
 window.mkUser = async () => {
+  const sessionRevision = avatarRevision;
   sb('m-sb','m-sbt','Loading the parent Earth holon…');
   try {
     const headers = hdrs();
-    const parentHolonId = await loadEarthHolon(headers);
+    const parentHolonId = await loadEarthHolon(headers, sessionRevision);
+    if (parentHolonId == null) return;
     const params = new URLSearchParams({ level: 'User', name: 'OpenServDemoUser', parentHolonId });
     sb('m-sb','m-sbt','Creating the User holon…');
     const { result } = await apiJson(`${BASE}/v1/holonic-memory/holons?${params}`, {
       method: 'POST', headers, body: '{}'
     });
+    if (sessionRevision !== avatarRevision) return;
     if (!result?.id) throw new Error('WEB6 did not return a User holon ID.');
     const id = requireMemoryHolonId(result.id);
     hids.User = id;
     document.getElementById('m-hid').value = id;
     drawTree('User');
     sb('m-sb','m-sbt',`User holon: ${id}`,'ok');
-  } catch(e) { sb('m-sb','m-sbt','Error: '+e.message,'err'); throw e; }
+  } catch (error) {
+    if (sessionRevision !== avatarRevision) return;
+    sb('m-sb','m-sbt', 'Error: ' + error.message, 'err');
+    throw error;
+  }
 };
 
 window.writeMem = async () => {
+  const sessionRevision = avatarRevision;
   try {
     const hid = requireMemoryHolonId(document.getElementById('m-hid').value.trim());
     const value = document.getElementById('m-val').value.trim();
@@ -1295,6 +1334,7 @@ window.writeMem = async () => {
       method: 'POST', headers: embedHeaders,
       body: JSON.stringify({ provider: 'auto', model: 'auto', texts: [value] })
     });
+    if (sessionRevision !== avatarRevision) return;
     const embedding = embedded.result?.embeddings?.[0];
     if (!Array.isArray(embedding) || !embedding.length || !embedding.every(Number.isFinite)) {
       throw new Error('WEB6 did not return a valid embedding. The memory was not saved.');
@@ -1305,16 +1345,22 @@ window.writeMem = async () => {
       method: 'POST', headers: writeHeaders,
       body: JSON.stringify({ fieldName, value, retentionPolicy, tags: ['openserv-demo','braid'], embedding })
     });
+    if (sessionRevision !== avatarRevision) return;
     if (result !== true) throw new Error('WEB6 did not acknowledge the memory write.');
 
     const level = Object.keys(hids).find(key => hids[key] === hid);
     if (level) { hstored.add(level); drawTree(level); }
     show('m-out', JSON.stringify({ fieldName, retentionPolicy, holonId: hid }, null, 2));
     sb('mw-sb','mw-sbt','Memory stored.','ok');
-  } catch(e) { sb('mw-sb','mw-sbt','Error: '+e.message,'err'); throw e; }
+  } catch (error) {
+    if (sessionRevision !== avatarRevision) return;
+    sb('mw-sb','mw-sbt', 'Error: ' + error.message, 'err');
+    throw error;
+  }
 };
 
 window.searchMem = async () => {
+  const sessionRevision = avatarRevision;
   try {
     const hid = requireMemoryHolonId(document.getElementById('m-hid').value.trim());
     const q = document.getElementById('m-query').value.trim();
@@ -1324,25 +1370,36 @@ window.searchMem = async () => {
     const { result } = await apiJson(`${BASE}/v1/holonic-memory/holons/${hid}/memory/semantic-search?${params}`, {
       headers: hdrs()
     });
+    if (sessionRevision !== avatarRevision) return;
     if (!Array.isArray(result)) throw new Error('WEB6 did not return a list of matching memories.');
     show('m-out', JSON.stringify(result, null, 2));
     sb('mw-sb','mw-sbt',`${result.length} results for "${q}"`,'ok');
-  } catch(e) { sb('mw-sb','mw-sbt','Error: '+e.message,'err'); throw e; }
+  } catch (error) {
+    if (sessionRevision !== avatarRevision) return;
+    sb('mw-sb','mw-sbt', 'Error: ' + error.message, 'err');
+    throw error;
+  }
 };
 
 window.propagate = async () => {
+  const sessionRevision = avatarRevision;
   try {
     const hid = requireMemoryHolonId(document.getElementById('m-hid').value.trim());
     sb('mw-sb','mw-sbt','Propagating permitted memories…');
     const { result } = await apiJson(`${BASE}/v1/holonic-memory/holons/${hid}/propagate-up?levels=3`, {
       method: 'POST', headers: hdrs(), body: '{}'
     });
+    if (sessionRevision !== avatarRevision) return;
     if (!Number.isInteger(result) || result < 0) throw new Error('WEB6 did not return a valid propagation count.');
     const message = result === 0
       ? 'No memories propagated. Check the parent hierarchy and the membrane rule.'
       : `${result} memory items propagated across up to 3 parent levels.`;
     sb('mw-sb','mw-sbt',message,'ok');
-  } catch(e) { sb('mw-sb','mw-sbt','Error: '+e.message,'err'); throw e; }
+  } catch (error) {
+    if (sessionRevision !== avatarRevision) return;
+    sb('mw-sb','mw-sbt', 'Error: ' + error.message, 'err');
+    throw error;
+  }
 };
 
 // ─── COST ───
@@ -1669,7 +1726,6 @@ function clearChannelSession() {
   document.getElementById('ch-list').replaceChildren();
   invalidateLinkCode();
 }
-document.getElementById('jwt').addEventListener('input', clearChannelSession);
 
 window.createGrant = async (endpoint, targetId, budgetId, sbId, sbtId) => {
   try {
@@ -1743,23 +1799,19 @@ window.listBindings = async () => {
   } catch (error) { sb('ch-sb','ch-sbt','Error: ' + error.message,'err'); throw error; }
 };
 
-let scheduleSessionRevision = 0;
 const scheduleList = document.getElementById('s-list');
 const scheduleNote = document.getElementById('s-list-note');
 
 function clearScheduleSession() {
-  scheduleSessionRevision++;
   scheduleList.replaceChildren();
   scheduleNote.textContent = '';
   document.getElementById('s-grant').value = '';
   document.getElementById('s-binding').value = '';
   sbh('s-sb');
-  sandboxWait.clearFailure();
 }
-document.getElementById('jwt').addEventListener('input', clearScheduleSession);
 
 window.createSchedule = async () => {
-  const sessionRevision = scheduleSessionRevision;
+  const sessionRevision = avatarRevision;
   const binding = document.getElementById('s-binding').value.trim();
   const body = {
     name: document.getElementById('s-name').value.trim(),
@@ -1785,7 +1837,7 @@ window.createSchedule = async () => {
     const headers = hdrs();
     sb('s-sb','s-sbt','Creating schedule…');
     const { result } = await apiJson(`${BASE}/v1/schedules`, { method: 'POST', headers, body: JSON.stringify(body) });
-    if (sessionRevision !== scheduleSessionRevision) return;
+    if (sessionRevision !== avatarRevision) return;
     const nextRun = typeof result?.nextRunAtUtc === 'string' ? new Date(result.nextRunAtUtc) : null;
     if (!scheduleIdPattern.test(result?.id ?? '') || result.name !== body.name || !nextRun || !Number.isFinite(nextRun.getTime()))
       throw new Error('WEB6 did not confirm the schedule. Check My schedules before submitting again.');
@@ -1793,26 +1845,26 @@ window.createSchedule = async () => {
     sb('s-sb','s-sbt', `Scheduled "${result.name}" — next run ${nextRun.toLocaleString()}.`, 'ok');
     void window.listSchedules();
   } catch (e) {
-    if (sessionRevision !== scheduleSessionRevision) return;
+    if (sessionRevision !== avatarRevision) return;
     sb('s-sb','s-sbt','Error: ' + e.message, 'err');
     throw e;
   }
 };
 
 window.listSchedules = async () => {
-  const sessionRevision = scheduleSessionRevision;
+  const sessionRevision = avatarRevision;
   scheduleList.replaceChildren();
   scheduleNote.textContent = 'Loading schedules…';
   try {
     const headers = hdrs();
     const { result: schedules } = await apiJson(`${BASE}/v1/schedules`, { headers });
-    if (sessionRevision !== scheduleSessionRevision) return;
+    if (sessionRevision !== avatarRevision) return;
     if (!Array.isArray(schedules)) throw new Error('WEB6 returned an invalid schedule list.');
 
     const rows = [];
     let failedCount = 0;
     for (const [index, schedule] of schedules.entries()) {
-      if (sessionRevision !== scheduleSessionRevision) return;
+      if (sessionRevision !== avatarRevision) return;
       scheduleNote.textContent = `Loading recent runs for schedule ${index + 1} of ${schedules.length}…`;
       let history;
       try {
@@ -1833,12 +1885,12 @@ window.listSchedules = async () => {
       rows.push(`<div class="row-item"><b>${esc(schedule.name)}</b> · ${esc(schedule.cronExpression)} ${esc(schedule.timeZone)} · ${esc(schedule.status)} · next ${next}<div>${history}</div></div>`);
     }
 
-    if (sessionRevision !== scheduleSessionRevision) return;
+    if (sessionRevision !== avatarRevision) return;
     scheduleList.innerHTML = rows.join('') || '<div class="row-item">No schedules yet.</div>';
     if (failedCount) throw new Error(`Could not load recent runs for ${failedCount} of ${schedules.length} schedules.`);
     scheduleNote.textContent = schedules.length ? 'Schedules and recent runs loaded.' : '';
   } catch (error) {
-    if (sessionRevision !== scheduleSessionRevision) return;
+    if (sessionRevision !== avatarRevision) return;
     scheduleNote.textContent = error.message;
     throw error;
   }
