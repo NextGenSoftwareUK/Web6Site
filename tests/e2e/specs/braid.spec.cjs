@@ -2,6 +2,11 @@ const { test, expect, expectWaitLayout } = require('../fixtures.cjs');
 
 test('requires authentication for graph lookup and solve and clears results on task change', async ({ page }) => {
   const requests = [];
+  const dialogs = [];
+  page.on('dialog', async dialog => {
+    dialogs.push(dialog.type());
+    await dialog.dismiss();
+  });
   page.on('request', request => {
     if (/^dev\.api\.web[46]\.oasisomniverse\.one$/.test(new URL(request.url()).hostname)) {
       requests.push(request.url());
@@ -21,8 +26,18 @@ test('requires authentication for graph lookup and solve and clears results on t
   const retry = wait.getByRole('button', { name: 'Retry' });
   await expect(retry).toBeVisible();
   await expectWaitLayout(wait);
+  await status.evaluate(element => {
+    element.retryStages = [];
+    new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) element.retryStages.push(node.textContent);
+      }
+    }).observe(element, { childList: true, subtree: true });
+  });
   await retry.click();
+  await expect.poll(() => status.evaluate(element => element.retryStages)).toContain('Fetching the mathematics reasoning graph…');
   await expect(wait.getByRole('status')).toContainText('Sign in with your OASIS avatar first');
+  expect(dialogs).toEqual([]);
 
   await task.selectOption('writing');
   await expect(status).toBeHidden();

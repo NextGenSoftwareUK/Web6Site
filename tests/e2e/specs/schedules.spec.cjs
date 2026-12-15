@@ -53,3 +53,31 @@ test('invalid schedule fields stop submission and explain what to fix', async ({
   }
   expect(writes).toEqual([]);
 });
+
+test('clears schedule inputs tied to the avatar and prior errors when the token changes', async ({ page }) => {
+  const devRequests = [];
+  page.on('request', request => {
+    if (/^dev\.api\.web[46]\.oasisomniverse\.one$/.test(new URL(request.url()).hostname)) {
+      devRequests.push(request.url());
+    }
+  });
+
+  await page.goto('/web6-sandbox.html');
+  await page.getByRole('tab', { name: 'Schedules' }).click();
+  const grant = page.locator('#s-grant');
+  const binding = page.locator('#s-binding');
+  await grant.fill('e7eb755d-a3e0-407a-9e3e-058fddbb81cf');
+  await binding.fill('58dd6cb9-3ac2-4e50-9044-a0d2ef7736c6');
+  await page.getByRole('button', { name: 'My schedules' }).click();
+  await expect(page.locator('#s-list-note')).toContainText('Sign in with your OASIS avatar first');
+
+  const jwt = page.locator('#jwt');
+  await jwt.fill('local-input-validation-only');
+  await expect(grant).toHaveValue('');
+  await expect(binding).toHaveValue('');
+  await expect(page.locator('#s-list')).toBeEmpty();
+  await expect(page.locator('#s-list-note')).toBeEmpty();
+  await expect(page.getByRole('complementary', { name: 'Request activity' })).toBeHidden();
+  await jwt.fill('');
+  expect(devRequests).toEqual([]);
+});

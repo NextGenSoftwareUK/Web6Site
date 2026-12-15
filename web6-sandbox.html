@@ -812,7 +812,12 @@ process.stdout.write('\n');</div>
     }
 
     retry.addEventListener('click', () => failure?.retry());
-    return { start, run, request };
+    function clearFailure() {
+      if (!failure) return;
+      failure = null;
+      render();
+    }
+    return { start, run, request, clearFailure };
   })();
 </script>
 <script type="module">
@@ -848,6 +853,7 @@ window.signIn = async () => {
     document.getElementById('jwt').value = avatar.jwtToken;
     clearBraidView();
     clearChannelSession();
+    clearScheduleSession();
     window.agentReset();
     note.textContent = `Signed in as ${avatar.username || username}. Calls are billed to this avatar.`;
     window.loadChatChoices?.();
@@ -1737,7 +1743,23 @@ window.listBindings = async () => {
   } catch (error) { sb('ch-sb','ch-sbt','Error: ' + error.message,'err'); throw error; }
 };
 
+let scheduleSessionRevision = 0;
+const scheduleList = document.getElementById('s-list');
+const scheduleNote = document.getElementById('s-list-note');
+
+function clearScheduleSession() {
+  scheduleSessionRevision++;
+  scheduleList.replaceChildren();
+  scheduleNote.textContent = '';
+  document.getElementById('s-grant').value = '';
+  document.getElementById('s-binding').value = '';
+  sbh('s-sb');
+  sandboxWait.clearFailure();
+}
+document.getElementById('jwt').addEventListener('input', clearScheduleSession);
+
 window.createSchedule = async () => {
+  const sessionRevision = scheduleSessionRevision;
   const binding = document.getElementById('s-binding').value.trim();
   const body = {
     name: document.getElementById('s-name').value.trim(),
@@ -1763,29 +1785,35 @@ window.createSchedule = async () => {
     const headers = hdrs();
     sb('s-sb','s-sbt','Creating schedule…');
     const { result } = await apiJson(`${BASE}/v1/schedules`, { method: 'POST', headers, body: JSON.stringify(body) });
+    if (sessionRevision !== scheduleSessionRevision) return;
     const nextRun = typeof result?.nextRunAtUtc === 'string' ? new Date(result.nextRunAtUtc) : null;
     if (!scheduleIdPattern.test(result?.id ?? '') || result.name !== body.name || !nextRun || !Number.isFinite(nextRun.getTime()))
       throw new Error('WEB6 did not confirm the schedule. Check My schedules before submitting again.');
 
     sb('s-sb','s-sbt', `Scheduled "${result.name}" — next run ${nextRun.toLocaleString()}.`, 'ok');
     void window.listSchedules();
-  } catch (e) { sb('s-sb','s-sbt','Error: ' + e.message, 'err'); throw e; }
+  } catch (e) {
+    if (sessionRevision !== scheduleSessionRevision) return;
+    sb('s-sb','s-sbt','Error: ' + e.message, 'err');
+    throw e;
+  }
 };
 
 window.listSchedules = async () => {
-  const list = document.getElementById('s-list');
-  const note = document.getElementById('s-list-note');
-  list.replaceChildren();
-  note.textContent = 'Loading schedules…';
+  const sessionRevision = scheduleSessionRevision;
+  scheduleList.replaceChildren();
+  scheduleNote.textContent = 'Loading schedules…';
   try {
     const headers = hdrs();
     const { result: schedules } = await apiJson(`${BASE}/v1/schedules`, { headers });
+    if (sessionRevision !== scheduleSessionRevision) return;
     if (!Array.isArray(schedules)) throw new Error('WEB6 returned an invalid schedule list.');
 
     const rows = [];
     let failedCount = 0;
     for (const [index, schedule] of schedules.entries()) {
-      note.textContent = `Loading recent runs for schedule ${index + 1} of ${schedules.length}…`;
+      if (sessionRevision !== scheduleSessionRevision) return;
+      scheduleNote.textContent = `Loading recent runs for schedule ${index + 1} of ${schedules.length}…`;
       let history;
       try {
         const id = encodeURIComponent(schedule.id);
@@ -1805,11 +1833,13 @@ window.listSchedules = async () => {
       rows.push(`<div class="row-item"><b>${esc(schedule.name)}</b> · ${esc(schedule.cronExpression)} ${esc(schedule.timeZone)} · ${esc(schedule.status)} · next ${next}<div>${history}</div></div>`);
     }
 
-    list.innerHTML = rows.join('') || '<div class="row-item">No schedules yet.</div>';
+    if (sessionRevision !== scheduleSessionRevision) return;
+    scheduleList.innerHTML = rows.join('') || '<div class="row-item">No schedules yet.</div>';
     if (failedCount) throw new Error(`Could not load recent runs for ${failedCount} of ${schedules.length} schedules.`);
-    note.textContent = schedules.length ? 'Schedules and recent runs loaded.' : '';
+    scheduleNote.textContent = schedules.length ? 'Schedules and recent runs loaded.' : '';
   } catch (error) {
-    note.textContent = error.message;
+    if (sessionRevision !== scheduleSessionRevision) return;
+    scheduleNote.textContent = error.message;
     throw error;
   }
 };
@@ -1832,7 +1862,7 @@ trackAction('createLinkCode', 'Creating a link code…', true);
 trackAction('listBindings', 'Loading linked chats…');
 trackAction('createSchedule', 'Saving the schedule…', true);
 trackAction('listSchedules', 'Loading schedules and recent runs…');
-trackAction('braidFetch', 'Fetching the BRAID graph…', true);
+trackAction('braidFetch', 'Fetching the BRAID graph…');
 trackAction('braidSolve', 'Running BRAID…', true);
 trackAction('loadOpenServCatalog', 'Loading the OpenServ catalog…');
 trackAction('listAgents', 'Loading agents…');
