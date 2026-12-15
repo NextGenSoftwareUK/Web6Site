@@ -29,7 +29,15 @@ test('shows the sourced comparison and keeps the WEB6 column reachable', async (
     expect(await region.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(
       await region.evaluate(element => element.clientWidth),
     );
-    await expect(table.getByRole('columnheader', { name: 'WEB6' })).toBeInViewport();
+    const web6 = table.getByRole('columnheader', { name: 'WEB6' });
+    await web6.scrollIntoViewIfNeeded();
+    await expect(web6).toBeInViewport();
+    const { left, right, viewportWidth } = await web6.evaluate(cell => {
+      const { left, right } = cell.getBoundingClientRect();
+      return { left, right, viewportWidth: document.documentElement.clientWidth };
+    });
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(right).toBeLessThanOrEqual(viewportWidth);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       await page.evaluate(() => document.documentElement.clientWidth),
     );
