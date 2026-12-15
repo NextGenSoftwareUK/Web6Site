@@ -17,6 +17,10 @@ test('each tab opens from the anonymous sandbox', async ({ page }) => {
   await page.goto('/web6-sandbox.html');
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   await expect(page.locator('#jwt')).toHaveValue('');
+  const icon = await page.locator('link[rel=icon]').getAttribute('href');
+  expect(icon).toBeTruthy();
+  const response = await page.request.get(icon);
+  expect(response.ok()).toBe(true);
   await expect(page.getByRole('tab')).toHaveCount(tabs.length);
 
   for (const [name, panel] of tabs) {

@@ -5,11 +5,13 @@ on:
     branches: [main, 'work/nova-track10']
     paths:
       - web6-sandbox.html
+      - web6-sandbox-icon.png
       - tests/e2e/**
       - .github/workflows/web6-sandbox-browser.yml
   pull_request:
     paths:
       - web6-sandbox.html
+      - web6-sandbox-icon.png
       - tests/e2e/**
       - .github/workflows/web6-sandbox-browser.yml
 
