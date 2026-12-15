@@ -52,6 +52,7 @@ test('runs the real memory tool and reads the saved item back from WEB6', async 
   expect(toolResults.some(tool => tool.name === 'oasis_agent_memory_record' && !tool.isError)).toBe(true);
   await expect(page.locator('#c-log .tool-detail')).toContainText('oasis_agent_memory_record');
   await expect(page.locator('#c-turns')).toHaveText('1');
+  if (json.isWarning) await expect(stage).toHaveText('The answer is ready. Automatic memory or skill updates did not finish.');
   await expect(send).toBeEnabled();
   await expect(reset).toBeEnabled();
   await expect(mode).toBeEnabled();

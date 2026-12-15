@@ -1708,7 +1708,8 @@ async function sendChatTurn(turn) {
     const toolHtml = tools.map(t => `<div class="tool-detail">⚙ ${esc(t.name)}${t.isError ? ' (error)' : ''}\n${esc((t.arguments || '').slice(0, 300))}\n→ ${esc((t.result || '').slice(0, 400))}</div>`).join('');
     const rate = agent ? `<div class="rate">Rate this run: <button onclick="agentRate('${agent}','${r.runId}',1,this)">👍</button><button onclick="agentRate('${agent}','${r.runId}',0.2,this)">👎</button></div>` : '';
     chatBubble('agent', esc(r.finalAnswer || '') + toolHtml + `<div class="trace">${chips.join('')}</div>` + rate);
-    sbh('c-sb');
+    if (d.isWarning) sb('c-sb', 'c-sbt', d.message, 'info');
+    else sbh('c-sb');
   } catch (e) {
     userBubble.remove();
     streamedAnswer?.remove();
