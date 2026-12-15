@@ -2,7 +2,7 @@
 
 const { spawnSync } = require('node:child_process');
 const { test, expect, expectWaitLayout } = require('../fixtures.cjs');
-const { createAvatar, signIn } = require('../isolated-fixtures.cjs');
+const { createAvatar, describeHttpFailure, signIn } = require('../isolated-fixtures.cjs');
 
 test('streams a real reply, restores the controls, and starts a fresh conversation', async ({ page }) => {
   test.setTimeout(200000);
@@ -44,7 +44,10 @@ test('streams a real reply, restores the controls, and starts a fresh conversati
   }
 
   const response = await streamed;
-  expect(response.status()).toBe(200);
+  if (!response.ok()) {
+    const reason = await describeHttpFailure(response);
+    expect(response.status(), 'Streaming request returned ' + reason).toBe(200);
+  }
   expect(await response.headerValue('content-type')).toContain('text/event-stream');
   expect(response.request().postDataJSON().Tools).toEqual([]);
   await expect(stage).toHaveText(/^Done · Ollama\/llama3\.2 · \d+ output tokens$/i, { timeout: 175000 });
@@ -83,6 +86,9 @@ test('executes the published SSE example against the offline model', async ({ pa
     timeout: 170000,
   });
   expect(result.error?.code).toBeUndefined();
-  expect(result.status, 'Published SSE example exits successfully').toBe(0);
+  const httpFailure = /WEB6 streaming completion: HTTP (\d{3})/.exec(result.stderr ?? '');
+  const streamEndedEarly = (result.stderr ?? '').includes('WEB6 closed the stream before the final event.');
+  const reason = httpFailure ? 'HTTP ' + httpFailure[1] : streamEndedEarly ? 'final event missing' : 'no recognized protocol error';
+  expect(result.status, 'Published SSE example exits successfully (' + reason + ')').toBe(0);
   expect(result.stdout.trim().length).toBeGreaterThan(0);
 });

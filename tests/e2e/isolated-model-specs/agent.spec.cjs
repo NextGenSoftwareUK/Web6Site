@@ -1,7 +1,7 @@
 'use strict';
 
 const { test, expect, expectWaitLayout } = require('../fixtures.cjs');
-const { createAvatar, signIn } = require('../isolated-fixtures.cjs');
+const { createAvatar, describeHttpFailure, signIn } = require('../isolated-fixtures.cjs');
 
 test('runs the real memory tool and reads the saved item back from WEB6', async ({ page }) => {
   test.setTimeout(200000);
@@ -43,13 +43,15 @@ test('runs the real memory tool and reads the saved item back from WEB6', async 
   }
 
   const receipt = await result;
+  if (!receipt.ok()) expect(receipt.status(), await describeHttpFailure(receipt)).toBe(200);
   const json = await receipt.json();
-  expect(receipt.status(), String(json.message ?? '').slice(0, 150)).toBe(200);
   expect(json.isError).toBe(false);
   expect(json.result.status).toBe('completed');
   expect(json.result.availableTools).toContain('oasis_agent_memory_record');
   const toolResults = json.result.steps.flatMap(step => step.toolCalls ?? []);
-  expect(toolResults.some(tool => tool.name === 'oasis_agent_memory_record' && !tool.isError)).toBe(true);
+  const memoryCalls = toolResults.filter(tool => tool.name === 'oasis_agent_memory_record');
+  expect(memoryCalls.length, 'The real agent invoked the memory tool').toBeGreaterThan(0);
+  expect(memoryCalls.some(tool => !tool.isError), 'At least one recorded memory-tool receipt succeeded').toBe(true);
   await expect(page.locator('#c-log .tool-detail')).toContainText('oasis_agent_memory_record');
   await expect(page.locator('#c-turns')).toHaveText('1');
   if (json.isWarning) await expect(stage).toHaveText('The answer is ready. Automatic memory or skill updates did not finish.');

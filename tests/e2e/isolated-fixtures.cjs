@@ -100,4 +100,17 @@ async function registerAgent(avatar, name, categoryScores = {}) {
   return payload.result.id;
 }
 
-module.exports = { createAvatar, observePendingAction, registerAgent, signIn, web4 };
+async function describeHttpFailure(response) {
+  const mediaType = await response.headerValue('content-type');
+  if (!mediaType?.includes('application/json')) return 'unclassified response';
+  try {
+    const payload = await response.json();
+    const code = payload?.errorCode ?? payload?.code;
+    return typeof code === 'string' && /^[A-Z][A-Z0-9_]{1,70}$/.test(code) ? code : 'unclassified response';
+  } catch (error) {
+    if (error instanceof SyntaxError) return 'malformed JSON error response';
+    throw error;
+  }
+}
+
+module.exports = { createAvatar, describeHttpFailure, observePendingAction, registerAgent, signIn, web4 };
