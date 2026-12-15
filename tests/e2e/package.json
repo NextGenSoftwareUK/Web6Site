@@ -2,7 +2,8 @@
   "name": "web6-sandbox-e2e",
   "private": true,
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:isolated": "playwright test --config=playwright.isolated.config.cjs"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",
