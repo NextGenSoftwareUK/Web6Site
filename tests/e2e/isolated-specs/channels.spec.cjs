@@ -1,0 +1,51 @@
+'use strict';
+
+const { test, expect } = require('../fixtures.cjs');
+const { createAvatar, observePendingAction, signIn, web4 } = require('../isolated-fixtures.cjs');
+
+test('creates and reads back a Channels grant, reports an unavailable adapter, and lists linked chats', async ({ page, expectedNetworkFailures }) => {
+  const avatar = await createAvatar();
+  const hostedAttempts = await signIn(page, avatar);
+  await page.getByRole('tab', { name: 'Channels', exact: true }).click();
+
+  const stage = page.locator('#ch-sbt');
+  await page.getByLabel('Channel monthly USD budget').fill('0.25');
+  await observePendingAction(page, '/web4/api/subscription/usage/grants',
+    page.getByRole('button', { name: 'Create grant', exact: true }),
+    () => expect(stage).toHaveText('Creating a revocable WEB4 grant…'));
+  await expect(stage).toContainText('Grant created with a $0.25 monthly budget.');
+  const grantId = await page.getByLabel('Channel grant ID').inputValue();
+  expect(Boolean(grantId)).toBe(true);
+  const response = await web4('/api/subscription/usage/grants', undefined, avatar.jwt);
+  const grants = response.result ?? response;
+  const grant = grants.find(item => item.grantId === grantId);
+  expect(grant?.monthlyBudgetUsd).toBe(0.25);
+  expect(grant?.endpoints).toEqual(['CHANNEL /v1/channels message']);
+
+  const channel = page.locator('#ch-channel');
+  await channel.selectOption('telegram');
+  const codePath = '/web6/v1/channels/link-codes';
+  expectedNetworkFailures.add('http://127.0.0.1:4176' + codePath);
+  await observePendingAction(page, codePath,
+    page.getByRole('button', { name: 'Generate link code', exact: true }),
+    () => expect(stage).toHaveText('Creating a one-time link code…'), 400);
+  await expect(stage).toContainText('Telegram requires');
+  const retry = page.getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeVisible();
+  const retried = page.waitForResponse(result => new URL(result.url()).pathname === codePath);
+  const confirmed = page.waitForEvent('dialog').then(async dialog => {
+    expect(dialog.type()).toBe('confirm');
+    await dialog.accept();
+  });
+  await Promise.all([retry.click(), confirmed]);
+  expect((await retried).status()).toBe(400);
+  await expect(stage).toContainText('Telegram requires');
+  await channel.selectOption('discord');
+  await expect(page.locator('#ch-code-row')).toBeHidden();
+
+  await observePendingAction(page, '/web6/v1/channels/bindings',
+    page.getByRole('button', { name: 'My linked chats', exact: true }),
+    () => expect(stage).toHaveText('Loading linked chats…'));
+  await expect(page.locator('#ch-list')).toContainText('No linked chats yet.');
+  expect(hostedAttempts).toEqual([]);
+});
