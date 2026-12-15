@@ -51,10 +51,12 @@ async function observePendingAction(page, endpoint, button, expectStage, expecte
   } finally {
     release();
   }
-  expect((await response).status()).toBe(expectedStatus);
+  const receipt = await response;
+  expect(receipt.status()).toBe(expectedStatus);
   await expect(button).toBeEnabled();
   await expect(button).not.toHaveAttribute('aria-busy', 'true');
   await expect(indicator).toBeHidden();
+  return receipt;
 }
 
 async function signIn(page, fixture) {
