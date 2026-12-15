@@ -255,18 +255,18 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
       <div class="ct">Messaging Channels — Telegram · WhatsApp · Slack · Discord · Signal · Email</div>
       <div class="cs">Clients link their chat to their avatar with a one-time code. Every reply runs the agent under that client's own revocable, budget-capped WEB4 grant — with conversation memory, voice notes and per-client billing.</div>
       <div class="fl"><label>1 — Create a WEB4 delegated grant for chat replies</label>
-        <div class="brow"><input id="ch-budget" value="5" style="width:110px" title="Monthly USD budget"> <span class="side-note" style="align-self:center">USD / month</span>
-        <button class="btn bg" onclick="createGrant('CHANNEL /v1/channels message','ch-grant','ch-sb','ch-sbt')">Create grant</button></div>
-        <input id="ch-grant" placeholder="grant id appears here" style="margin-top:6px">
+        <div class="brow"><input id="ch-budget" type="number" step="any" value="5" style="width:110px" aria-label="Channel monthly USD budget"> <span class="side-note" style="align-self:center">USD / month</span>
+        <button class="btn bg" onclick="createGrant('CHANNEL /v1/channels message','ch-grant','ch-budget','ch-sb','ch-sbt')">Create grant</button></div>
+        <input id="ch-grant" aria-label="Channel grant ID" placeholder="grant id appears here" style="margin-top:6px">
       </div>
-      <div class="fl"><label>2 — Channel</label>
+      <div class="fl"><label for="ch-channel">2 — Channel</label>
         <select id="ch-channel"><option>telegram</option><option>whatsapp</option><option>slack</option><option>discord</option><option>signal</option><option>email</option></select>
       </div>
       <div class="brow">
         <button class="btn bc" onclick="createLinkCode()">Generate link code</button>
         <button class="btn bc" onclick="listBindings()">My linked chats</button>
       </div>
-      <div class="sb hide" id="ch-sb" style="margin-top:10px"><span class="dot pulse"></span><span id="ch-sbt"></span></div>
+      <div class="sb hide" id="ch-sb" style="margin-top:10px"><span class="dot pulse"></span><span id="ch-sbt" role="status"></span></div>
       <div class="mrow" id="ch-code-row" style="display:none">
         <div class="met"><div class="mv g" id="ch-code">—</div><div class="ml">Send "link CODE" in the chat app</div></div>
         <div class="met"><div class="mv c" id="ch-exp">—</div><div class="ml">Expires</div></div>
@@ -285,7 +285,8 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
         <div class="brow"><input id="s-cron" value="0 8 * * *" style="width:140px"><input id="s-tz" value="Europe/London" style="width:180px"></div></div>
       <div class="fl"><label>Prompt</label><textarea id="s-prompt">Write me a short, warm good-morning check-in with one small suggestion for today.</textarea></div>
       <div class="fl"><label>Grant</label>
-        <div class="brow"><button class="btn bg" onclick="createGrant('SCHEDULE /v1/schedules run','s-grant','s-sb','s-sbt')">Create schedule grant</button></div>
+        <div class="brow"><input id="s-budget" type="number" step="any" value="5" style="width:110px" aria-label="Schedule monthly USD budget"> <span class="side-note">USD / month</span>
+        <button class="btn bg" onclick="createGrant('SCHEDULE /v1/schedules run','s-grant','s-budget','s-sb','s-sbt')">Create schedule grant</button></div>
         <input id="s-grant" placeholder="grant id" style="margin-top:6px"></div>
       <div class="fl"><label>Deliver to linked chat (binding id, optional)</label><input id="s-binding" placeholder="leave empty for run history only"></div>
       <div class="brow">
@@ -804,6 +805,7 @@ window.signIn = async () => {
     }
     document.getElementById('jwt').value = avatar.jwtToken;
     clearBraidView();
+    clearChannelSession();
     note.textContent = `Signed in as ${avatar.username || user.value.trim()}. Calls are billed to this avatar.`;
     window.loadChatChoices?.();
   } catch (error) {
@@ -817,13 +819,14 @@ window.signIn = async () => {
 document.getElementById('auth-pass').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
 document.getElementById('jwt').addEventListener('change', () => window.loadChatChoices?.());
 
-function hdrs() {
+function currentBearer() {
   const jwt = document.getElementById('jwt').value.trim();
-  if (!jwt) throw new Error('Sign in with your OASIS avatar first (top of the page).');
-  const h = { 'Content-Type': 'application/json' };
-  h['Authorization'] = jwt.startsWith('Bearer ') ? jwt : 'Bearer ' + jwt;
-  h['Idempotency-Key'] = crypto.randomUUID();
-  return h;
+  return jwt && (jwt.startsWith('Bearer ') ? jwt : 'Bearer ' + jwt);
+}
+function hdrs() {
+  const bearer = currentBearer();
+  if (!bearer) throw new Error('Sign in with your OASIS avatar first (top of the page).');
+  return { 'Content-Type': 'application/json', Authorization: bearer, 'Idempotency-Key': crypto.randomUUID() };
 }
 // Plain-English text for the error codes WEB6 returns without a message.
 const ERROR_CODES = {
@@ -851,12 +854,12 @@ async function apiJson(url, options = {}, allowedStatuses = []) {
   return readApiJson(await requestWeb6(url, options), allowedStatuses);
 }
 
-async function readApiJson(response, allowedStatuses = []) {
+async function readApiJson(response, allowedStatuses = [], service = 'WEB6') {
   let data;
   try { data = await response.json(); }
   catch {
     if (response.status === 401) throw new Error(ERROR_CODES.USER_BOUND_BEARER_REQUIRED);
-    throw new Error(`The WEB6 API returned HTTP ${response.status} with no details.`);
+    throw new Error(`The ${service} API returned HTTP ${response.status} with no details.`);
   }
   if ((!response.ok && !allowedStatuses.includes(response.status)) || data?.isError) {
     const detail = data?.message || data?.innerMessages?.filter(Boolean)?.join(' ') || (typeof data?.error === 'string' ? data.error : undefined)
@@ -1541,48 +1544,102 @@ window.loadChatChoices = async function loadChatChoices() {
 };
 
 // ─── GRANTS, CHANNELS, SCHEDULES ───
-window.createGrant = async (endpoint, targetId, sbId, sbtId) => {
-  sb(sbId, sbtId, 'Creating a revocable WEB4 grant for ' + endpoint + '…');
+const channelChoice = document.getElementById('ch-channel');
+const channelGrant = document.getElementById('ch-grant');
+let channelRevision = 0;
+
+function clearLinkCode() {
+  document.getElementById('ch-code-row').style.display = 'none';
+  document.getElementById('ch-code').textContent = '—';
+  document.getElementById('ch-exp').textContent = '—';
+}
+
+function invalidateLinkCode() {
+  channelRevision++;
+  clearLinkCode();
+  sbh('ch-sb');
+}
+channelChoice.addEventListener('change', invalidateLinkCode);
+channelGrant.addEventListener('input', invalidateLinkCode);
+
+function clearChannelSession() {
+  channelGrant.value = '';
+  document.getElementById('s-grant').value = '';
+  document.getElementById('ch-list').replaceChildren();
+  invalidateLinkCode();
+}
+document.getElementById('jwt').addEventListener('input', clearChannelSession);
+
+window.createGrant = async (endpoint, targetId, budgetId, sbId, sbtId) => {
   try {
-    const jwt = await authenticateTestAvatar();
-    const monthly = Number(document.getElementById('ch-budget')?.value || 5);
+    const monthly = Number(document.getElementById(budgetId).value);
+    if (!Number.isFinite(monthly) || monthly <= 0) throw new Error('Enter a positive monthly budget in USD.');
+
+    const { Authorization } = hdrs();
+    sb(sbId, sbtId, 'Creating a revocable WEB4 grant…');
     const response = await sandboxWait.request(`${WEB4_BASE}/api/subscription/usage/grants`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + jwt },
-      body: JSON.stringify({ consumingService: 'WEB6', scope: 'web6-sandbox-demo', endpoints: [endpoint],
-        monthlyBudgetUsd: monthly, maxOperationCostUsd: Math.min(1, monthly), expiresAtUtc: new Date(Date.now() + 30 * 864e5).toISOString() })
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization },
+      body: JSON.stringify({
+        consumingService: 'WEB6', scope: 'web6-sandbox-demo', endpoints: [endpoint],
+        monthlyBudgetUsd: monthly, maxOperationCostUsd: Math.min(1, monthly),
+        expiresAtUtc: new Date(Date.now() + 30 * 864e5).toISOString()
+      })
     });
-    const d = await response.json().catch(() => ({}));
-    if (response.status === 401) throw new Error(ERROR_CODES.USER_BOUND_BEARER_REQUIRED);
-    if (!response.ok || d.isError || !d.grantId) throw new Error(d.message || `WEB4 returned HTTP ${response.status}.`);
-    document.getElementById(targetId).value = d.grantId;
-    sb(sbId, sbtId, `Grant ${d.grantId} — $${d.monthlyBudgetUsd}/month, revocable any time.`, 'ok');
-  } catch (e) { sb(sbId, sbtId, 'Error: ' + e.message, 'err'); throw e; }
+    const grant = await readApiJson(response, [], 'WEB4');
+    if (currentBearer() !== Authorization) return;
+    if (typeof grant?.grantId !== 'string' || !grant.grantId || !Number.isFinite(grant.monthlyBudgetUsd)) {
+      throw new Error('WEB4 did not return the grant ID and monthly budget.');
+    }
+    if (targetId === 'ch-grant') invalidateLinkCode();
+    document.getElementById(targetId).value = grant.grantId;
+    sb(sbId, sbtId, `Grant created with a $${grant.monthlyBudgetUsd} monthly budget. You can revoke it from your account.`, 'ok');
+  } catch (error) { sb(sbId, sbtId, 'Error: ' + error.message, 'err'); throw error; }
 };
 
 window.createLinkCode = async () => {
+  const revision = ++channelRevision;
+  clearLinkCode();
   sb('ch-sb','ch-sbt','Creating a one-time link code…');
   try {
-    const grantId = document.getElementById('ch-grant').value.trim();
-    if (!grantId) throw new Error('Create or paste a grant first.');
-    const d = await apiJson(`${BASE}/v1/channels/link-codes`, { method: 'POST', headers: hdrs(),
-      body: JSON.stringify({ channel: document.getElementById('ch-channel').value, grantId }) });
-    document.getElementById('ch-code').textContent = d.result.code;
-    document.getElementById('ch-exp').textContent = new Date(d.result.expiresUtc).toLocaleTimeString();
+    const grantId = channelGrant.value.trim();
+    if (!grantId) throw new Error('Create or paste a channel grant first.');
+    const channel = channelChoice.value;
+    const { result } = await apiJson(`${BASE}/v1/channels/link-codes`, {
+      method: 'POST', headers: hdrs(), body: JSON.stringify({ channel, grantId })
+    });
+    if (revision !== channelRevision) return;
+    const expiry = new Date(result?.expiresUtc);
+    if (typeof result?.code !== 'string' || !result.code || result.channel !== channel || !(expiry > new Date())) {
+      throw new Error('WEB6 did not return a usable link code for the selected channel.');
+    }
+    document.getElementById('ch-code').textContent = result.code;
+    document.getElementById('ch-exp').textContent = expiry.toLocaleString();
     document.getElementById('ch-code-row').style.display = '';
-    sb('ch-sb','ch-sbt', `Send "link ${d.result.code}" to the OASIS bot on ${d.result.channel} within 15 minutes.`, 'ok');
-  } catch (e) { sb('ch-sb','ch-sbt','Error: ' + e.message, 'err'); throw e; }
+    sb('ch-sb','ch-sbt', `Send the link command in ${channel} before the displayed expiration.`, 'ok');
+  } catch (error) {
+    if (revision !== channelRevision) return;
+    sb('ch-sb','ch-sbt','Error: ' + error.message,'err');
+    throw error;
+  }
 };
 
 window.listBindings = async () => {
+  const list = document.getElementById('ch-list');
+  list.replaceChildren();
+  sb('ch-sb','ch-sbt','Loading linked chats…');
   try {
-    const d = await apiJson(`${BASE}/v1/channels/bindings`, { headers: hdrs() });
-    const list = document.getElementById('ch-list');
-    list.innerHTML = (d.result || []).length ? '' : '<div class="row-item">No linked chats yet.</div>';
-    (d.result || []).forEach(b => {
-      list.insertAdjacentHTML('beforeend', `<div class="row-item">${esc(b.channel)} · ${esc(b.externalUserId)} · binding <b>${esc(b.bindingId)}</b> · ${(b.recentTurns || []).length} remembered exchange(s)${b.memoryHolonId ? ' · long-term memory on' : ''}</div>`);
-    });
-    sbh('ch-sb');
-  } catch (e) { sb('ch-sb','ch-sbt','Error: ' + e.message, 'err'); throw e; }
+    const headers = hdrs();
+    const { result: bindings } = await apiJson(`${BASE}/v1/channels/bindings`, { headers });
+    if (currentBearer() !== headers.Authorization) return;
+    if (!Array.isArray(bindings)) throw new Error('WEB6 did not return a list of linked chats.');
+
+    list.innerHTML = bindings.length ? bindings.map(binding => {
+      const turns = binding.recentTurns?.length ?? 0;
+      const memory = binding.memoryHolonId ? ' · long-term memory on' : '';
+      return `<div class="row-item">${esc(binding.channel)} · ${esc(binding.externalUserId)} · binding <b>${esc(binding.bindingId)}</b> · ${esc(turns)} remembered exchanges${memory}</div>`;
+    }).join('') : '<div class="row-item">No linked chats yet.</div>';
+    sb('ch-sb','ch-sbt','Linked chats loaded.','ok');
+  } catch (error) { sb('ch-sb','ch-sbt','Error: ' + error.message,'err'); throw error; }
 };
 
 window.createSchedule = async () => {
