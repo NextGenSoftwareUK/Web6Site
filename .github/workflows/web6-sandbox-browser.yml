@@ -24,10 +24,6 @@ jobs:
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        engine: [chromium, firefox, webkit]
     defaults:
       run:
         working-directory: tests/e2e
@@ -38,23 +34,32 @@ jobs:
           node-version: '24'
       - run: python check-sandbox-syntax.py
       - run: npm ci
-      - run: npx --no-install playwright install --with-deps ${{ matrix.engine }}
+      - run: npx --no-install playwright install --with-deps chromium firefox webkit
       - id: browser_tests
-        run: npm test -- --project="${{ matrix.engine }}-*"
+        run: npm test
+      - name: Create a single failure review page
+        if: failure() && steps.browser_tests.outcome == 'failure'
+        run: node review-gallery.cjs --failure-candidates
       - uses: actions/upload-artifact@v4
+        id: browser_diagnostics
         if: failure() && steps.browser_tests.outcome == 'failure'
         with:
-          name: web6-sandbox-browser-${{ matrix.engine }}
+          name: web6-sandbox-browser-diagnostics
           path: tests/e2e/test-results/
           if-no-files-found: error
           retention-days: 30
       - name: Verify the committed review gallery
         run: node review-gallery.cjs --check
-      - name: Link the approved gallery
+      - name: Link the review gallery
         if: always()
+        env:
+          DIAGNOSTICS_URL: ${{ steps.browser_diagnostics.outputs.artifact-url }}
         run: |
           if [ -f tests/e2e/gallery/index.html ]; then
             echo "[WEB6 review gallery](https://github.com/${{ github.repository }}/blob/${{ github.sha }}/tests/e2e/gallery/index.html)" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "The WEB6 review gallery has no approved baseline set yet." >> "$GITHUB_STEP_SUMMARY"
+            if [ -f tests/e2e/test-results/visual-review.html ] && [ -n "$DIAGNOSTICS_URL" ]; then
+              echo "[Screenshot candidates and browser diagnostics]($DIAGNOSTICS_URL). Extract the archive and open visual-review.html." >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi

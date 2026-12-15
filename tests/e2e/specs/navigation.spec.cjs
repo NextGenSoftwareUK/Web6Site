@@ -22,7 +22,8 @@ async function checkApprovedScreenshot(target, testInfo, name, options) {
     return;
   }
 
-  await target.screenshot({ ...options, path: testInfo.outputPath('visual-candidates', name) });
+  const candidate = path.join(testInfo.project.outputDir, 'visual-candidates', testInfo.project.name, name);
+  await target.screenshot({ ...options, path: candidate });
   expect.soft(false, `Approved screenshot missing for ${testInfo.project.name}/${name}`).toBe(true);
 }
 
