@@ -1,4 +1,22 @@
 const { test, expect } = require('../fixtures.cjs');
+const { comparison, header } = require('../public-links.cjs');
+
+async function activatePublicLink(scope, label, url) {
+  const link = scope.getByRole('link', { name: label, exact: true });
+  await expect(link).toHaveAttribute('href', url);
+  // Observe the real click before leaving the sandbox. The CI HEAD check verifies the destination separately.
+  await link.evaluate(anchor => {
+    document.addEventListener('click', event => {
+      if (!anchor.contains(event.target)) return;
+      anchor.dataset.activatedHref = anchor.href;
+      anchor.dataset.wasPrevented = String(event.defaultPrevented);
+      event.preventDefault();
+    }, { once: true });
+  });
+  await link.click();
+  await expect(link).toHaveAttribute('data-activated-href', new URL(url).href);
+  await expect(link).toHaveAttribute('data-was-prevented', 'false');
+}
 
 test('shows the sourced comparison and keeps the WEB6 column reachable', async ({ page }, testInfo) => {
   await page.goto('/web6-sandbox.html');
@@ -12,15 +30,8 @@ test('shows the sourced comparison and keeps the WEB6 column reachable', async (
   await expect(table.getByRole('row', { name: /Identity and spend/ })).toContainText('Organizations, workspaces');
   await expect(table.getByRole('row', { name: /Scheduled runs/ })).toContainText('Built-in scheduler');
 
-  const sources = {
-    'OpenRouter server tools': 'https://openrouter.ai/tools',
-    'OpenRouter workspaces': 'https://openrouter.ai/docs/guides/features/workspaces',
-    'OpenRouter retrieval': 'https://openrouter.ai/docs/cookbook/evaluate-and-optimize/rag',
-    'Hermes Agent': 'https://github.com/NousResearch/hermes-agent',
-    'Hermes scheduler': 'https://hermesagent.com/docs/user-guide/features/cron',
-  };
-  for (const [name, href] of Object.entries(sources)) {
-    await expect(panel.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
+  for (const [label, url] of Object.entries(comparison)) {
+    await activatePublicLink(panel, label, url);
   }
 
   if (testInfo.project.metadata.size === 'phone') {
@@ -46,10 +57,7 @@ test('shows the sourced comparison and keeps the WEB6 column reachable', async (
 
 test('links the header to WEB6 and directly to account signup', async ({ page }) => {
   await page.goto('/web6-sandbox.html');
-  await expect(page.getByRole('link', { name: 'OASIS WEB6' })).toHaveAttribute(
-    'href', 'https://web6.oasisomniverse.one',
-  );
-  await expect(page.getByRole('link', { name: 'Create one free' })).toHaveAttribute(
-    'href', 'https://oportal.oasisomniverse.one/signup',
-  );
+  for (const [label, url] of Object.entries(header)) {
+    await activatePublicLink(page, label, url);
+  }
 });

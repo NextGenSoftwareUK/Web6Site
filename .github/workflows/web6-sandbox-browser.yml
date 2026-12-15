@@ -63,3 +63,7 @@ jobs:
               echo "[Screenshot candidates and browser diagnostics]($DIAGNOSTICS_URL). Extract the archive and open visual-review.html." >> "$GITHUB_STEP_SUMMARY"
             fi
           fi
+
+      - name: Verify public link destinations
+        if: ${{ !cancelled() }}
+        run: node public-links.cjs
