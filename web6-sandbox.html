@@ -1716,17 +1716,36 @@ window.listBindings = async () => {
 };
 
 window.createSchedule = async () => {
-  sb('s-sb','s-sbt','Creating schedule…');
+  const binding = document.getElementById('s-binding').value.trim();
+  const body = {
+    name: document.getElementById('s-name').value.trim(),
+    cronExpression: document.getElementById('s-cron').value.trim(),
+    timeZone: document.getElementById('s-tz').value.trim(),
+    prompt: document.getElementById('s-prompt').value,
+    provider: 'auto', model: 'auto', grantId: document.getElementById('s-grant').value.trim(),
+    delivery: binding ? { kind: 'channel', channelBindingId: binding } : { kind: 'none' }
+  };
+  const scheduleIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
   try {
-    const binding = document.getElementById('s-binding').value.trim();
-    const body = {
-      name: document.getElementById('s-name').value, cronExpression: document.getElementById('s-cron').value,
-      timeZone: document.getElementById('s-tz').value, prompt: document.getElementById('s-prompt').value,
-      provider: 'auto', model: 'auto', grantId: document.getElementById('s-grant').value.trim(),
-      delivery: binding ? { kind: 'channel', channelBindingId: binding } : { kind: 'none' }
-    };
-    const d = await apiJson(`${BASE}/v1/schedules`, { method: 'POST', headers: hdrs(), body: JSON.stringify(body) });
-    sb('s-sb','s-sbt', `Scheduled "${d.result.name}" — next run ${new Date(d.result.nextRunAtUtc).toLocaleString()}.`, 'ok');
+    if (!body.name || body.name.length > 128)
+      throw new Error('Enter a schedule name of 1 to 128 characters.');
+    if (body.cronExpression.split(/\s+/).length !== 5)
+      throw new Error('Enter a five-field cron expression.');
+    if (!body.prompt.trim() || body.prompt.length > 32768)
+      throw new Error('Enter a prompt of 1 to 32,768 characters.');
+    if (!scheduleIdPattern.test(body.grantId))
+      throw new Error('Enter a valid grant ID or create a schedule grant.');
+    if (binding && !scheduleIdPattern.test(binding))
+      throw new Error('Enter a valid linked chat binding ID or leave it empty.');
+
+    const headers = hdrs();
+    sb('s-sb','s-sbt','Creating schedule…');
+    const { result } = await apiJson(`${BASE}/v1/schedules`, { method: 'POST', headers, body: JSON.stringify(body) });
+    const nextRun = typeof result?.nextRunAtUtc === 'string' ? new Date(result.nextRunAtUtc) : null;
+    if (!scheduleIdPattern.test(result?.id ?? '') || result.name !== body.name || !nextRun || !Number.isFinite(nextRun.getTime()))
+      throw new Error('WEB6 did not confirm the schedule. Check My schedules before submitting again.');
+
+    sb('s-sb','s-sbt', `Scheduled "${result.name}" — next run ${nextRun.toLocaleString()}.`, 'ok');
     void window.listSchedules();
   } catch (e) { sb('s-sb','s-sbt','Error: ' + e.message, 'err'); throw e; }
 };
