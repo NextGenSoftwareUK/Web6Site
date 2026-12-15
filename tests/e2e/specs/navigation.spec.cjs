@@ -1,0 +1,29 @@
+const { test, expect } = require('../fixtures.cjs');
+
+const tabs = [
+  ['Agent Chat', 'chat'],
+  ['Channels', 'channels'],
+  ['Schedules', 'schedules'],
+  ['vs Router & Hermes', 'compare'],
+  ['Platform', 'platform'],
+  ['BRAID', 'braid'],
+  ['FAHRN + OpenServ', 'fahrn'],
+  ['Memory Hierarchy', 'memory'],
+  ['Cost Comparison', 'cost'],
+  ['npm Usage', 'code'],
+];
+
+test('each tab opens from the anonymous sandbox', async ({ page }) => {
+  await page.goto('/web6-sandbox.html');
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  await expect(page.locator('#jwt')).toHaveValue('');
+  await expect(page.getByRole('tab')).toHaveCount(tabs.length);
+
+  for (const [name, panel] of tabs) {
+    const tab = page.getByRole('tab', { name, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#panel-' + panel)).toBeVisible();
+    await expect(page.locator('.panel:visible')).toHaveCount(1);
+  }
+});

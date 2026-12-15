@@ -1,0 +1,40 @@
+name: WEB6 sandbox browser
+
+on:
+  push:
+    branches: [main, 'work/nova-track10']
+    paths:
+      - web6-sandbox.html
+      - tests/e2e/**
+      - .github/workflows/web6-sandbox-browser.yml
+  pull_request:
+    paths:
+      - web6-sandbox.html
+      - tests/e2e/**
+      - .github/workflows/web6-sandbox-browser.yml
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests/e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python check-sandbox-syntax.py
+      - run: npm ci
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web6-sandbox-browser
+          path: tests/e2e/test-results/
+          if-no-files-found: error
