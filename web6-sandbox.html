@@ -749,6 +749,7 @@ process.stdout.write('\n');</div>
     const elapsed = document.getElementById('sandbox-wait-time');
     const retry = document.getElementById('sandbox-retry');
     const active = new Set();
+    const responseDeadlines = new WeakMap();
     let failure, timer;
 
     function render() {
@@ -802,13 +803,30 @@ process.stdout.write('\n');</div>
       }
     }
 
-    function request(url, options = {}) {
+    async function request(url, options = {}) {
       const deadline = AbortSignal.timeout(300000);
       const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
-      return fetch(url, { ...options, signal }).catch(error => {
+      try {
+        const response = await fetch(url, { ...options, signal });
+        responseDeadlines.set(response, deadline);
+        return response;
+      } catch (error) {
         if (deadline.aborted) throw new Error('The request timed out. Check the service and try again.');
         throw error;
-      });
+      }
+    }
+
+    function bodyTimedOut(response, error) {
+      return responseDeadlines.get(response)?.aborted || error?.name === 'TimeoutError';
+    }
+
+    async function readJson(response, invalidMessage) {
+      try {
+        return await response.json();
+      } catch (error) {
+        if (bodyTimedOut(response, error)) throw new Error('The response timed out. Check the service and try again.');
+        throw new Error(invalidMessage());
+      }
     }
 
     retry.addEventListener('click', () => failure?.retry());
@@ -817,7 +835,7 @@ process.stdout.write('\n');</div>
       failure = null;
       render();
     }
-    return { start, run, request, clearFailure };
+    return { start, run, request, readJson, bodyTimedOut, clearFailure };
   })();
 </script>
 <script type="module">
@@ -845,7 +863,7 @@ window.signIn = async () => {
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify({ username, password: pass.value })
     });
-    const data = await response.json().catch(() => { throw new Error(`WEB4 returned HTTP ${response.status} with no details.`); });
+    const data = await sandboxWait.readJson(response, () => `WEB4 returned HTTP ${response.status} with no details.`);
     if (sessionRevision !== avatarRevision) return;
     const authResult = data?.result;
     const avatar = authResult?.result;
@@ -915,12 +933,9 @@ async function apiJson(url, options = {}, allowedStatuses = []) {
 }
 
 async function readApiJson(response, allowedStatuses = [], service = 'WEB6') {
-  let data;
-  try { data = await response.json(); }
-  catch {
-    if (response.status === 401) throw new Error(ERROR_CODES.USER_BOUND_BEARER_REQUIRED);
-    throw new Error(`The ${service} API returned HTTP ${response.status} with no details.`);
-  }
+  const data = await sandboxWait.readJson(response, () => response.status === 401
+    ? ERROR_CODES.USER_BOUND_BEARER_REQUIRED
+    : `The ${service} API returned HTTP ${response.status} with no details.`);
   if ((!response.ok && !allowedStatuses.includes(response.status)) || data?.isError) {
     const detail = data?.message || data?.innerMessages?.filter(Boolean)?.join(' ') || (typeof data?.error === 'string' ? data.error : undefined)
       || ERROR_CODES[data?.code] || (data?.code ? `${data.code} (HTTP ${response.status})` : `API request failed (HTTP ${response.status}).`);
@@ -1527,7 +1542,7 @@ async function streamChat(turn, answer) {
       }
     }
   } catch (error) {
-    if (error.name === 'TimeoutError') throw new Error('The reply timed out. Check the service and try again.');
+    if (sandboxWait.bodyTimedOut(response, error)) throw new Error('The reply timed out. Check the service and try again.');
     throw error;
   }
   if (!terminal) throw new Error('WEB6 closed the stream before the final event.');
