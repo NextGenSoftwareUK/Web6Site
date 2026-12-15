@@ -159,9 +159,12 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
 .toggle{display:flex;align-items:center;gap:8px;font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--textb);margin-bottom:10px;cursor:pointer}
 .toggle input{accent-color:var(--gold)}
 .side-note{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text);line-height:1.6}
-.cmp{width:100%;border-collapse:collapse;font-size:13px}
+.cmp-scroll{overflow-x:auto}
+.cmp-scroll:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.cmp-scroll+p a{color:var(--cyan)}
+.cmp{width:100%;min-width:40rem;border-collapse:collapse;font-size:13px}
 .cmp th,.cmp td{border-bottom:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}
-.cmp th{font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:.08em;color:var(--gold)}
+.cmp thead th{font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:.08em;color:var(--gold)}
 .cmp td:last-child{color:var(--textb)}
 .yes{color:var(--green)}.no{color:var(--red)}.part{color:var(--gold)}
 .list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
@@ -188,7 +191,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
   <input type="password" id="auth-pass" autocomplete="current-password" placeholder="Password">
   <button class="btn bg" id="auth-btn" onclick="signIn()">Sign in</button>
   <input type="password" id="jwt" autocomplete="off" placeholder="…or paste a WEB4 JWT">
-  <div class="auth-note" id="auth-note">Your credentials go only to <code>dev.api.web4.oasisomniverse.one</code> to sign in; the returned JWT is sent only to <code>dev.api.web6.oasisomniverse.one</code>. Nothing is stored, and every call is billed to your own avatar. No account? <a href="https://oportal.oasisomniverse.one" style="color:var(--cyan)">Create one free</a>.</div>
+  <div class="auth-note" id="auth-note">Your credentials go only to <code>dev.api.web4.oasisomniverse.one</code> to sign in; the returned JWT is sent only to <code>dev.api.web6.oasisomniverse.one</code>. Nothing is stored, and every call is billed to your own avatar. No account? <a href="https://oportal.oasisomniverse.one/signup" style="color:var(--cyan)">Create one free</a>.</div>
 </div>
 
 <div class="tabs-row">
@@ -295,23 +298,34 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
   <div class="panel" id="panel-compare">
     <div class="card">
       <div class="ct">WEB6 vs a Model Router vs Hermes Agent</div>
-      <div class="cs">A router only fixes model access. An agent app only gives one person an agent. WEB6 is the whole platform — multi-user, metered and privacy-first.</div>
-      <table class="cmp">
-        <tr><th>Capability</th><th>Model router (e.g. OpenRouter)</th><th>Hermes Agent</th><th>WEB6</th></tr>
-        <tr><td>One OpenAI-compatible API, any model</td><td class="yes">Yes</td><td class="part">As a client</td><td class="yes">98 providers, cost / latency / quality routing, failover</td></tr>
-        <tr><td>Cost reduction</td><td class="part">Platform fee on top</td><td class="no">Full price + extra calls</td><td class="yes">Semantic cache, BRAID reuse, FAHRN cheap-model routing</td></tr>
-        <tr><td>Server-side agent loop</td><td class="no">No</td><td class="yes">Yes</td><td class="yes">/v1/agent/run, metered per step</td></tr>
-        <tr><td>Long-term memory</td><td class="no">No</td><td class="part">One agent's local notes</td><td class="yes">Holonic Memory, auto-curated, per avatar</td></tr>
-        <tr><td>Self-improving skills</td><td class="no">No</td><td class="yes">Writes skills</td><td class="yes">Drafts skills + SkillOpt validates and evolves them</td></tr>
-        <tr><td>Code execution</td><td class="no">No</td><td class="yes">Local shell</td><td class="yes">Isolated metered sandboxes (E2B, Judge0, Daytona)</td></tr>
-        <tr><td>Any MCP server as tools</td><td class="no">No</td><td class="yes">Yes</td><td class="yes">Yes, public-HTTPS guarded — and 531 MCP tools served</td></tr>
-        <tr><td>Chat channels</td><td class="no">No</td><td class="yes">6 channels</td><td class="yes">Telegram, WhatsApp, Slack, Discord, Signal, Email + voice notes</td></tr>
-        <tr><td>Scheduled runs</td><td class="no">No</td><td class="part">Cron, single user, unbilled</td><td class="yes">Exactly-once cron under budget-capped grants</td></tr>
-        <tr><td>Multi-user isolation &amp; billing</td><td class="no">No</td><td class="no">No</td><td class="yes">WEB4 avatars, plans, limits, delegated grants</td></tr>
-        <tr><td>Document corpus / RAG storage</td><td class="no">No</td><td class="no">No</td><td class="yes">Holonic Memory ingestion + semantic search</td></tr>
-        <tr><td>Data sovereignty</td><td class="no">Their servers</td><td class="part">Your box</td><td class="yes">Hosted or self-hosted ONODE</td></tr>
-        <tr><td>CLI chat</td><td class="no">No</td><td class="yes">hermes</td><td class="yes">star chat</td></tr>
-      </table>
+      <div class="cs">OpenRouter provides a managed model gateway. Hermes Agent provides an installable agent runtime. WEB6 combines model routing with OASIS avatar identity, memory and metered agent workflows.</div>
+      <div class="cmp-scroll" role="region" aria-label="Platform feature comparison" tabindex="0">
+        <table class="cmp">
+          <thead>
+            <tr><th scope="col">Capability</th><th scope="col">OpenRouter</th><th scope="col">Hermes Agent</th><th scope="col">WEB6</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Model access</th><td>Hosted model API and provider routing</td><td>Configurable model providers</td><td>Unified model and provider API with cost, latency and quality routing</td></tr>
+            <tr><th scope="row">Cost controls</th><td>Provider routing, prompt caching and account spend controls</td><td>Provider and per-job model selection</td><td>Plan-aware routing, semantic cache and BRAID reasoning reuse</td></tr>
+            <tr><th scope="row">Agent execution</th><td>Server-side tool execution and orchestration tools</td><td>Agent runtime with tools and subagents</td><td>Metered agent runtime at <code>/v1/agent/run</code> and FAHRN dispatch</td></tr>
+            <tr><th scope="row">Memory and retrieval</th><td>Embeddings and reranking for application-managed retrieval</td><td>Persistent memory, session recall and optional memory providers</td><td>Per-avatar Holonic Memory, document ingestion and semantic search</td></tr>
+            <tr><th scope="row">Skills</th><td>Presets and tool configuration</td><td>Reusable skills the agent can create and refine</td><td>Skill drafting and SkillOpt evaluation</td></tr>
+            <tr><th scope="row">Code and tools</th><td>Hosted server tools, including sandboxed execution</td><td>Multiple execution backends and MCP connections</td><td>Metered code sandbox integrations and public HTTPS remote MCP connections</td></tr>
+            <tr><th scope="row">Messaging</th><td>Model API for building integrations</td><td>Configurable messaging gateway</td><td>Channel linking and metered runs using WEB4 grants</td></tr>
+            <tr><th scope="row">Scheduled runs</th><td>Applications can schedule calls to the API</td><td>Built-in scheduler with configurable delivery</td><td>Cron schedules under revocable, budget-capped WEB4 grants</td></tr>
+            <tr><th scope="row">Identity and spend</th><td>Organizations, workspaces, keys and spending controls</td><td>Profiles and configured provider accounts</td><td>OASIS avatars, plans, usage limits and delegated grants</td></tr>
+            <tr><th scope="row">Deployment</th><td>Managed service with privacy and routing controls</td><td>Installable on local machines and servers</td><td>Hosted WEB6 or self-hosted ONODE</td></tr>
+            <tr><th scope="row">Terminal chat</th><td>API and SDKs for clients</td><td><code>hermes</code></td><td><code>star chat</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <a href="https://openrouter.ai/tools">OpenRouter server tools</a> ·
+        <a href="https://openrouter.ai/docs/guides/features/workspaces">OpenRouter workspaces</a> ·
+        <a href="https://openrouter.ai/docs/cookbook/evaluate-and-optimize/rag">OpenRouter retrieval</a> ·
+        <a href="https://github.com/NousResearch/hermes-agent">Hermes Agent</a> ·
+        <a href="https://hermesagent.com/docs/user-guide/features/cron">Hermes scheduler</a>
+      </p>
     </div>
   </div>
 
