@@ -829,13 +829,87 @@ process.stdout.write('\n');</div>
       }
     }
 
+    const ERROR_CODES = {
+      USER_BOUND_BEARER_REQUIRED: 'Your sign-in is missing or has expired. Sign in with your OASIS avatar again (top of the page).',
+      GRANT_NOT_FOUND: 'That grant does not exist. Create a new grant and try again.',
+      GRANT_REVOKED: 'That grant has been revoked. Create a new grant.',
+      GRANT_EXPIRED: 'That grant has expired. Create a new grant.',
+      GRANT_BUDGET_EXCEEDED: 'The grant\'s monthly budget is used up. Raise the budget or create a new grant.',
+      GRANT_ENDPOINT_NOT_ALLOWED: 'The grant does not cover this endpoint. Create a grant for this feature.',
+      GRANT_SCOPE_MISMATCH: 'The grant was issued for a different scope. Create a new grant here.',
+      DELEGATED_GRANT_REQUIRED: 'This feature runs unattended, so it needs a grant. Create one first.',
+      PRICING_UNAVAILABLE: 'Pricing for this model is not available right now, so the call was not run. Try another model.',
+      RECONCILIATION_REQUIRED: 'A previous charge is still being settled. Wait a moment and try again.',
+      PROVIDER_FAILED: 'The AI provider failed to answer. Try again or pick another model.',
+      SCHEDULE_NOT_FOUND: 'That schedule no longer exists.',
+      ACCESS_VALIDATION_UNAVAILABLE: 'OASIS could not check your access just now. Try again in a moment.',
+      ACCESS_SESSION_AUTHORITY_UNAVAILABLE: 'OASIS could not check your session just now. Try again in a moment.'
+    };
+
+    const allowanceRecovery = {
+      DAILY_CALL_LIMIT_EXCEEDED: 'The daily WEB6 call allowance has been used.',
+      DAILY_TOKEN_LIMIT_EXCEEDED: 'The daily WEB6 token allowance has been used.',
+      MONTHLY_BUDGET_EXCEEDED: 'The monthly WEB6 usage budget has been reached.'
+    };
+
+    function retryAfterSeconds(response) {
+      const value = response.headers.get('Retry-After')?.trim();
+      if (!value) return null;
+      const seconds = /^\d+$/.test(value) ? Number(value) : Math.ceil((Date.parse(value) - Date.now()) / 1000);
+      return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
+    }
+
+    function apiErrorMessage(response, data, service) {
+      const code = [data?.errorCode, data?.code].find(value => typeof value === 'string' && value.trim()) ?? '';
+      const mapped = Object.hasOwn(ERROR_CODES, code) ? ERROR_CODES[code] : '';
+      const inner = Array.isArray(data?.innerMessages) ? data.innerMessages.filter(part => typeof part === 'string').join(' ') : '';
+      const detail = [data?.message, inner, data?.error, mapped].find(part => typeof part === 'string' && part.trim())?.trim();
+      const { status } = response;
+
+      if (status === 401 || code === 'USER_BOUND_BEARER_REQUIRED') {
+        const signIn = ERROR_CODES.USER_BOUND_BEARER_REQUIRED;
+        return detail && detail !== signIn ? detail + ' ' + signIn : signIn;
+      }
+
+      if (status === 402) {
+        if (typeof code === 'string' && code.startsWith('GRANT_') && mapped) return mapped;
+        const billing = detail || 'OASIS could not authorize this request under your current allowance.';
+        return billing + ' Check your WEB6 allowance and billing settings in OPORTAL, then try again.';
+      }
+
+      if (status === 429) {
+        if (Object.hasOwn(allowanceRecovery, code)) {
+          return allowanceRecovery[code] + ' Check your WEB6 allowance in OPORTAL before retrying.';
+        }
+        const delay = retryAfterSeconds(response);
+        const wait = delay === null ? 'Wait a moment before retrying.'
+          : delay === 1 ? 'Wait 1 second before retrying.' : `Wait ${delay} seconds before retrying.`;
+        return (detail || `The ${service} API is limiting requests right now.`) + ' ' + wait;
+      }
+
+      if (status >= 500) {
+        return detail || `The ${service} API is temporarily unavailable (HTTP ${status}). Try again shortly.`;
+      }
+
+      return detail || (typeof code === 'string' && code ? `${code} (HTTP ${status}).`
+        : `The ${service} API returned HTTP ${status} with no details.`);
+    }
+
+    async function readApiJson(response, allowedStatuses = [], service = 'WEB6') {
+      const data = await readJson(response, () => apiErrorMessage(response, null, service));
+      if ((!response.ok && !allowedStatuses.includes(response.status)) || data?.isError) {
+        throw new Error(apiErrorMessage(response, data, service));
+      }
+      return data;
+    }
+
     retry.addEventListener('click', () => failure?.retry());
     function clearFailure() {
       if (!failure) return;
       failure = null;
       render();
     }
-    return { start, run, request, readJson, bodyTimedOut, clearFailure };
+    return { start, run, request, readJson, readApiJson, bodyTimedOut, clearFailure };
   })();
 </script>
 <script type="module">
@@ -907,22 +981,7 @@ function hdrs() {
   return { 'Content-Type': 'application/json', Authorization: bearer, 'Idempotency-Key': crypto.randomUUID() };
 }
 // Plain-English text for the error codes WEB6 returns without a message.
-const ERROR_CODES = {
-  USER_BOUND_BEARER_REQUIRED: 'Your sign-in is missing or has expired. Sign in with your OASIS avatar again (top of the page).',
-  GRANT_NOT_FOUND: 'That grant does not exist. Create a new grant and try again.',
-  GRANT_REVOKED: 'That grant has been revoked. Create a new grant.',
-  GRANT_EXPIRED: 'That grant has expired. Create a new grant.',
-  GRANT_BUDGET_EXCEEDED: 'The grant\'s monthly budget is used up. Raise the budget or create a new grant.',
-  GRANT_ENDPOINT_NOT_ALLOWED: 'The grant does not cover this endpoint. Create a grant for this feature.',
-  GRANT_SCOPE_MISMATCH: 'The grant was issued for a different scope. Create a new grant here.',
-  DELEGATED_GRANT_REQUIRED: 'This feature runs unattended, so it needs a grant. Create one first.',
-  PRICING_UNAVAILABLE: 'Pricing for this model is not available right now, so the call was not run. Try another model.',
-  RECONCILIATION_REQUIRED: 'A previous charge is still being settled. Wait a moment and try again.',
-  PROVIDER_FAILED: 'The AI provider failed to answer. Try again or pick another model.',
-  SCHEDULE_NOT_FOUND: 'That schedule no longer exists.',
-  ACCESS_VALIDATION_UNAVAILABLE: 'OASIS could not check your access just now. Try again in a moment.',
-  ACCESS_SESSION_AUTHORITY_UNAVAILABLE: 'OASIS could not check your session just now. Try again in a moment.'
-};
+const { readApiJson } = sandboxWait;
 async function requestWeb6(url, options) {
   try { return await sandboxWait.request(url, options); }
   catch (error) { throw new Error('WEB6 request failed: ' + error.message); }
@@ -932,19 +991,6 @@ async function apiJson(url, options = {}, allowedStatuses = []) {
   return readApiJson(await requestWeb6(url, options), allowedStatuses);
 }
 
-async function readApiJson(response, allowedStatuses = [], service = 'WEB6') {
-  const data = await sandboxWait.readJson(response, () => response.status === 401
-    ? ERROR_CODES.USER_BOUND_BEARER_REQUIRED
-    : `The ${service} API returned HTTP ${response.status} with no details.`);
-  if ((!response.ok && !allowedStatuses.includes(response.status)) || data?.isError) {
-    const detail = data?.message || data?.innerMessages?.filter(Boolean)?.join(' ') || (typeof data?.error === 'string' ? data.error : undefined)
-      || ERROR_CODES[data?.code] || (data?.code ? `${data.code} (HTTP ${response.status})` : `API request failed (HTTP ${response.status}).`);
-    // 402 = billing needs attention (credit, plan or overage terms); say where to fix it.
-    if (response.status === 402) throw new Error(detail + " Check your account's billing settings in the OASIS portal (oportal.oasisomniverse.one), then try again.");
-    throw new Error(detail);
-  }
-  return data;
-}
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }
 
 function sb(id, tId, msg, t) {

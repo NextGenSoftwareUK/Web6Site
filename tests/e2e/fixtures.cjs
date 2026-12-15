@@ -2,11 +2,17 @@ const { test: base, expect } = require('@playwright/test');
 const axe = require('axe-core');
 
 const test = base.extend({
-  browserErrors: [async ({ page }, use) => {
+  expectedNetworkFailures: async ({}, use) => {
+    await use(new Set());
+  },
+  browserErrors: [async ({ page, expectedNetworkFailures }, use) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => {
-      if (message.type() === 'error') errors.push(message.text());
+      if (message.type() !== 'error') return;
+      const nativeResponseError = /^Failed to load resource:.*(?:status code|status of) \d{3}/i.test(message.text());
+      if (nativeResponseError && expectedNetworkFailures.has(message.location().url)) return;
+      errors.push(message.text());
     });
     await use();
     expect(errors, 'Browser console errors and uncaught exceptions').toEqual([]);
