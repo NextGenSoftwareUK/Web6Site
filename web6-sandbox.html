@@ -416,14 +416,14 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
     </div>
 
     <div class="card">
-      <div class="ct">FAHRN Dispatch via web6.fahrnSolve.solve()</div>
-      <div class="cs">Hero endpoint: classifies task, picks best agents, dispatches in chosen mode, returns answer + reasoning trace.</div>
+      <div class="ct">FAHRN Dispatch</div>
+      <div class="cs">Classify a task, dispatch it to the reasoning network, and display the resulting answer and reasoning trace.</div>
 
-      <div class="fl"><label>Problem</label>
+      <div class="fl"><label for="f-prob">Problem</label>
         <textarea id="f-prob" rows="3">Design a microservices architecture for a real-time collaborative document editor — conflict resolution, offline sync, and WebSocket fan-out at scale.</textarea>
       </div>
       <div class="r2">
-        <div class="fl"><label>Dispatch Mode</label>
+        <div class="fl"><label for="f-mode">Dispatch Mode</label>
           <select id="f-mode">
             <option value="auto">auto</option>
             <option value="serial">serial — cheapest</option>
@@ -433,7 +433,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
             <option value="decomposed">decomposed — multi-domain</option>
           </select>
         </div>
-        <div class="fl"><label>Task Type</label>
+        <div class="fl"><label for="f-tt">Task Type</label>
           <select id="f-tt">
             <option value="auto">auto — classify task</option>
             <option value="architecture">architecture</option>
@@ -448,6 +448,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
 
       <div class="sb hide" id="f-sb"><span class="dot pulse"></span><span id="f-sbt"></span></div>
 
+      <div class="out" id="f-estimate"></div>
       <div class="brow">
         <button class="btn bg" onclick="fEstimate()">Estimate Cost</button>
         <button class="btn bc" onclick="fSolve()">Solve Now</button>
@@ -633,8 +634,8 @@ const response = await fetch(baseUrl + '/v1/openserv/models', {
 });
 if (!response.ok) throw new Error(`OpenServ model catalogue: HTTP ${response.status}`);
 const catalogue = await response.json();
-if (catalogue.isError) throw new Error(catalogue.message);
-console.log(catalogue.result);
+if (!Array.isArray(catalogue)) throw new Error('WEB6 returned an invalid OpenServ catalogue.');
+console.log(catalogue);
 
 const { isError, message, result } = await web6.completion.complete({
   Provider: 'openserv',
@@ -1051,7 +1052,8 @@ window.loadOpenServCatalog = async () => {
   sb('f-ssb','f-ssbt','Loading OpenServ model catalogue…');
   try {
     const d = await apiJson(`${BASE}/v1/openserv/models`, { headers:hdrs() });
-    const models = Array.isArray(d.result) ? d.result : (Array.isArray(d) ? d : []);
+    const models = d;
+    if (!Array.isArray(models)) throw new Error('WEB6 returned an invalid OpenServ catalogue.');
     const list = document.getElementById('alist');
     list.innerHTML = models.map(model => `
       <div class="ai">
@@ -1069,7 +1071,8 @@ window.listAgents = async () => {
   sb('f-ssb','f-ssbt','Loading agent registry…');
   try {
     const d = await apiJson(`${BASE}/v1/reasoning-network/agents`, { headers:hdrs() });
-    const agents = Array.isArray(d.result) ? d.result : [];
+    const agents = d.result;
+    if (!Array.isArray(agents)) throw new Error('WEB6 returned an invalid agent registry.');
     const list = document.getElementById('alist');
     if (!agents.length) {
       list.innerHTML = '<div style="font-size:12px;color:var(--text);padding:6px">No agents are currently registered.</div>';
@@ -1078,10 +1081,10 @@ window.listAgents = async () => {
         <div class="ai">
           <div>
             <div class="an">${esc(a.agentName||a.id)}</div>
-            <div class="am">${esc(a.model||'')}${a.taskTypes?.length?' · '+a.taskTypes.join(', '):''}</div>
+            <div class="am">${esc(a.model||'')}${a.taskTypes?.length?' · '+esc(a.taskTypes.join(', ')):''}</div>
           </div>
           <div style="display:flex;align-items:center;gap:9px">
-            <span class="ak">${a.tasksCompleted??0} tasks</span>
+            <span class="ak">${esc(a.tasksCompleted??0)} tasks</span>
             <span class="ap ${a.provider==='openserv'?'os':''}">${esc(a.provider||'')}</span>
           </div>
         </div>`).join('');
@@ -1094,10 +1097,15 @@ window.listAgents = async () => {
 window.fEstimate = async () => {
   const mode = document.getElementById('f-mode').value.split(' ')[0];
   const taskType = document.getElementById('f-tt').value;
+  document.getElementById('f-estimate').classList.remove('show');
   sb('f-sb','f-sbt','Fetching budget estimate (dry-run, no agents called)…');
   try {
     const res = await apiJson(`${BASE}/v1/fahrn/budget-estimate?taskType=${encodeURIComponent(taskType)}&mode=${mode}&agentCount=3`, { headers:hdrs() });
-    sb('f-sb','f-sbt',`Estimate: ~${res.estimatedTotalTokens} tokens - ~$${(res.estimatedCostUsd??0).toFixed(4)} - ${res.agentCount} agents - ${res.modeAssumed}`,'ok');
+    if (!Number.isFinite(res.estimatedCostUsd) || !Number.isInteger(res.estimatedTotalTokens)) {
+      throw new Error('WEB6 did not return a valid budget estimate.');
+    }
+    show('f-estimate', res.pricingNote || 'Projected budget for the three-agent dry-run scenario.');
+    sb('f-sb','f-sbt',`Estimate: ~${res.estimatedTotalTokens} tokens - ~$${res.estimatedCostUsd.toFixed(4)} - ${res.agentCount} agents - ${res.modeAssumed}`,'ok');
   } catch(e) { sb('f-sb','f-sbt','Error: '+e.message,'err'); throw e; }
 };
 
@@ -1105,21 +1113,21 @@ window.fSolve = async () => {
   const problem = document.getElementById('f-prob').value.trim();
   const mode = document.getElementById('f-mode').value.split(' ')[0];
   const taskType = document.getElementById('f-tt').value;
-  if (!problem) { sb('f-sb','f-sbt','Enter a problem first.','err'); return; }
+  if (!problem) {
+    const error = new Error('Enter a problem first.');
+    sb('f-sb','f-sbt', error.message, 'err');
+    throw error;
+  }
   sb('f-sb','f-sbt',`Dispatching POST /v1/fahrn/solve - mode=${mode}...`);
   document.getElementById('f-met').style.display = 'none';
   document.getElementById('f-out').classList.remove('show');
   document.getElementById('f-trace').classList.remove('show');
   try {
-    const registry = await apiJson(`${BASE}/v1/reasoning-network/agents`, { headers:hdrs() });
-    const agents = Array.isArray(registry.result) ? registry.result : [];
-    if (!agents.length) {
-      throw new Error('The development FAHRN registry has no agents. An administrator must configure SERV_API_KEY and seed the OpenServ agents before live solve can run.');
-    }
     const args = { problem, taskType, mode, maxTotalTokens: 8000, maxCostUsd: 1.0, budgetExceededBehaviour: 'best_so_far' };
     const response = await apiJson(`${BASE}/v1/fahrn/solve`, { method: 'POST', headers: hdrs(), body: JSON.stringify(args) });
     if (!response.result) throw new Error(response.message || 'FAHRN solve returned no result.');
     const result = response.result;
+    if (typeof result.answer !== 'string' || !result.answer.trim()) throw new Error('FAHRN returned no answer.');
     liveUpdate(result);
     document.getElementById('fm-mode').textContent = result.modeUsed || mode;
     document.getElementById('fm-agents').textContent = Array.isArray(result.agentsUsed) ? result.agentsUsed.length : '-';
@@ -1128,7 +1136,7 @@ window.fSolve = async () => {
     document.getElementById('fm-braid').textContent = result.braidGraphWasReused ? 'YES' : 'NO';
     document.getElementById('fm-tt').textContent = result.taskTypeClassified || taskType;
     document.getElementById('f-met').style.display = '';
-    show('f-out', result.answer || JSON.stringify(result, null, 2));
+    show('f-out', result.answer);
     if (result.reasoningTrace) { const t=document.getElementById('f-trace'); t.textContent=result.reasoningTrace; t.classList.add('show') }
     const ag = Array.isArray(result.agentsUsed) ? result.agentsUsed.join(', ') : '-';
     sb('f-sb','f-sbt',`Done - ${result.totalTokensUsed??'?'} tokens - cost not reported - agents: ${ag}`,'ok');
