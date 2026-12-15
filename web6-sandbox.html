@@ -290,6 +290,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
         <button class="btn bc" onclick="listSchedules()">My schedules</button>
       </div>
       <div class="sb hide" id="s-sb" style="margin-top:10px"><span class="dot pulse"></span><span id="s-sbt"></span></div>
+      <p id="s-list-note" role="status"></p>
       <div class="list" id="s-list"></div>
     </div>
   </div>
@@ -1441,23 +1442,50 @@ window.createSchedule = async () => {
     };
     const d = await apiJson(`${BASE}/v1/schedules`, { method: 'POST', headers: hdrs(), body: JSON.stringify(body) });
     sb('s-sb','s-sbt', `Scheduled "${d.result.name}" — next run ${new Date(d.result.nextRunAtUtc).toLocaleString()}.`, 'ok');
-    listSchedules();
+    void window.listSchedules();
   } catch (e) { sb('s-sb','s-sbt','Error: ' + e.message, 'err'); throw e; }
 };
 
 window.listSchedules = async () => {
+  const list = document.getElementById('s-list');
+  const note = document.getElementById('s-list-note');
+  list.replaceChildren();
+  note.textContent = 'Loading schedules…';
   try {
-    const d = await apiJson(`${BASE}/v1/schedules`, { headers: hdrs() });
-    const list = document.getElementById('s-list');
-    list.innerHTML = (d.result || []).length ? '' : '<div class="row-item">No schedules yet.</div>';
-    for (const s of d.result || []) {
-      let runs = [];
-      try { runs = (await apiJson(`${BASE}/v1/schedules/${s.id}/runs?limit=3`, { headers: hdrs() })).result || []; } catch {}
-      const last = runs.map(r => `${esc(r.status)}${r.deliveryStatus && r.deliveryStatus !== 'none' ? ' / ' + esc(r.deliveryStatus) : ''}`).join(', ');
-      list.insertAdjacentHTML('beforeend', `<div class="row-item"><b>${esc(s.name)}</b> · ${esc(s.cronExpression)} ${esc(s.timeZone)} · ${esc(s.status)} · next ${s.nextRunAtUtc ? new Date(s.nextRunAtUtc).toLocaleString() : '—'}${last ? ' · recent: ' + last : ''}</div>`);
+    const headers = hdrs();
+    const { result: schedules } = await apiJson(`${BASE}/v1/schedules`, { headers });
+    if (!Array.isArray(schedules)) throw new Error('WEB6 returned an invalid schedule list.');
+
+    const rows = [];
+    let failedCount = 0;
+    for (const [index, schedule] of schedules.entries()) {
+      note.textContent = `Loading recent runs for schedule ${index + 1} of ${schedules.length}…`;
+      let history;
+      try {
+        const id = encodeURIComponent(schedule.id);
+        const { result: runs } = await apiJson(`${BASE}/v1/schedules/${id}/runs?limit=3`, { headers });
+        if (!Array.isArray(runs)) throw new Error('WEB6 returned invalid run history.');
+        const recent = runs.map(run => {
+          const delivery = run.deliveryStatus && run.deliveryStatus !== 'none' ? ' / ' + esc(run.deliveryStatus) : '';
+          return esc(run.status) + delivery;
+        });
+        history = recent.length ? 'Recent runs: ' + recent.join(', ') : 'No runs yet.';
+      } catch (error) {
+        failedCount++;
+        history = 'Run history unavailable: ' + esc(error.message);
+      }
+
+      const next = schedule.nextRunAtUtc ? new Date(schedule.nextRunAtUtc).toLocaleString() : '—';
+      rows.push(`<div class="row-item"><b>${esc(schedule.name)}</b> · ${esc(schedule.cronExpression)} ${esc(schedule.timeZone)} · ${esc(schedule.status)} · next ${next}<div>${history}</div></div>`);
     }
-    sbh('s-sb');
-  } catch (e) { sb('s-sb','s-sbt','Error: ' + e.message, 'err'); throw e; }
+
+    list.innerHTML = rows.join('') || '<div class="row-item">No schedules yet.</div>';
+    if (failedCount) throw new Error(`Could not load recent runs for ${failedCount} of ${schedules.length} schedules.`);
+    note.textContent = schedules.length ? 'Schedules and recent runs loaded.' : '';
+  } catch (error) {
+    note.textContent = error.message;
+    throw error;
+  }
 };
 
 function trackAction(name, label, mayChargeOrWrite = false) {
