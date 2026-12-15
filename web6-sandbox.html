@@ -1134,7 +1134,7 @@ window.braidSolve = async () => {
     architecture: 'Design a three-component API architecture for authentication, business logic, and persistence. Give one responsibility per component.',
     reasoning: 'A farmer has 17 sheep and all but 9 run away. How many remain? Give the answer and one sentence of reasoning.',
     writing: 'Rewrite this sentence to be clearer and more concise: The system is able to make use of cached plans in order to reduce the amount of repeated work.',
-    mathematics: 'Calculate 18 × 7 and show the single arithmetic step.'
+    mathematics: 'Calculate 18 × 7. Check it by separating 18 into 10 + 8, then give the result and one equation.'
   };
   const revision = braidViewRevision;
   document.getElementById('b-out').classList.remove('show');
@@ -1154,7 +1154,7 @@ window.braidSolve = async () => {
           { Role: 'user', Content: sampleProblems[tt] }
         ],
         UseHolonicBraid: true, UseFAHRN: false, FahrnTaskType: tt,
-        RequiredBraidGraph: requiredGraph, Tools: [], CacheTtlSeconds: 0, Routing: { Priority: 'cost' }
+        RequiredBraidGraph: requiredGraph, Tools: [], Temperature: 0, CacheTtlSeconds: 0, Routing: { Priority: 'cost' }
       })
     });
     if (revision !== braidViewRevision) return;
