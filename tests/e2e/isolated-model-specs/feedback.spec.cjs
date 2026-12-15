@@ -3,29 +3,7 @@
 const { execFileSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { test, expect, expectWaitLayout } = require('../fixtures.cjs');
-const { createAvatar, signIn } = require('../isolated-fixtures.cjs');
-
-async function registerAgent(avatar, name) {
-  const key = process.env.TRACK10_WEB6_ADMIN_KEY;
-  expect(Boolean(key), 'Disposable WEB6 admin key is configured').toBe(true);
-  const url = 'http://127.0.0.1:18081/v1/reasoning-network/agents';
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      Authorization: 'Bearer ' + avatar.jwt,
-      'Content-Type': 'application/json',
-      'X-Web6-Admin-Key': key,
-      'Idempotency-Key': randomUUID(),
-    },
-    body: JSON.stringify({ agentName: name, model: 'llama3.2', provider: 'Ollama', canGenerateGraphs: false }),
-    redirect: 'error',
-    signal: AbortSignal.timeout(10000),
-  });
-  const payload = await response.json();
-  expect(response.status, String(payload.message ?? '').slice(0, 160)).toBe(200);
-  expect(payload.result.agentName).toBe(name);
-  return payload.result.id;
-}
+const { createAvatar, registerAgent, signIn } = require('../isolated-fixtures.cjs');
 
 test('records both feedback choices and verifies the saved SkillOpt rollouts', async ({ page }) => {
   test.setTimeout(280000);

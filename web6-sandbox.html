@@ -432,8 +432,8 @@ nav{padding-inline:var(--space-16)}
   <div class="panel" id="panel-fahrn">
     <div class="card">
       <div class="ct">FAHRN Agent Registry</div>
-      <div class="cs">Load the OpenServ SERV model catalogue, then inspect the authenticated avatar's FAHRN agent registry.</div>
-      <div class="sb hide" id="f-ssb"><span class="dot pulse"></span><span id="f-ssbt"></span></div>
+      <div class="cs">Load the OpenServ SERV model catalogue, then inspect the FAHRN network’s registered agents.</div>
+      <div class="sb hide" id="f-ssb" role="status"><span class="dot pulse"></span><span id="f-ssbt"></span></div>
       <div class="brow">
         <button class="btn bc" onclick="loadOpenServCatalog()">Load OpenServ Catalog</button>
         <button class="btn bg" onclick="listAgents()">List Agents</button>
@@ -472,7 +472,7 @@ nav{padding-inline:var(--space-16)}
         </div>
       </div>
 
-      <div class="sb hide" id="f-sb"><span class="dot pulse"></span><span id="f-sbt"></span></div>
+      <div class="sb hide" id="f-sb" role="status"><span class="dot pulse"></span><span id="f-sbt"></span></div>
 
       <div class="out" id="f-estimate"></div>
       <div class="brow">
@@ -1218,18 +1218,20 @@ window.listAgents = async () => {
     if (!agents.length) {
       list.innerHTML = '<div style="font-size:max(12px,var(--minimum-copy-size));color:var(--text);padding:var(--space-8)">No agents are currently registered.</div>';
     } else {
-      list.innerHTML = agents.slice(0,14).map(a => `
+      list.innerHTML = agents.map(a => {
+        const categories = Object.keys(a.categoryScores || {}).join(', ');
+        return `
         <div class="ai">
           <div>
             <div class="an">${esc(a.agentName||a.id)}</div>
-            <div class="am">${esc(a.model||'')}${a.taskTypes?.length?' · '+esc(a.taskTypes.join(', ')):''}</div>
+            <div class="am">${esc(a.model||'')}${categories ? ' · '+esc(categories) : ''}</div>
           </div>
           <div style="display:flex;align-items:center;gap:var(--space-8)">
             <span class="ak">${esc(a.tasksCompleted??0)} tasks</span>
-            <span class="ap ${a.provider==='openserv'?'os':''}">${esc(a.provider||'')}</span>
+            <span class="ap ${a.provider?.toLowerCase()==='openserv'?'os':''}">${esc(a.provider||'')}</span>
           </div>
-        </div>`).join('');
-      if (agents.length>14) list.innerHTML += `<div style="font-size:max(11px,var(--minimum-copy-size));color:var(--text);padding:var(--space-4) var(--space-12)">…and ${agents.length-14} more</div>`;
+        </div>`;
+      }).join('');
     }
     sb('f-ssb','f-ssbt',`${agents.length} agents in registry`,'ok');
   } catch(e) { sb('f-ssb','f-ssbt','Error: '+e.message,'err'); throw e; }
@@ -1573,10 +1575,13 @@ async function streamChat(turn, answer) {
   let buffer = '';
   let terminal;
   let received = false;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
   try {
-    for await (const value of response.body.pipeThrough(new TextDecoderStream())) {
+    for (;;) {
+      const { value, done } = await reader.read();
       if (!currentChatTurn(turn)) throw new Error('The conversation or signed-in account changed.');
-      buffer += value;
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
       const frames = buffer.split('\n\n');
       buffer = frames.pop();
       for (const frame of frames) {
@@ -1590,10 +1595,15 @@ async function streamChat(turn, answer) {
         }
         if (chunk.Done) terminal = chunk;
       }
+      if (done) break;
     }
   } catch (error) {
+    // Preserve the read or parse error if the stream is already terminated.
+    await reader.cancel().catch(() => {});
     if (sandboxWait.bodyTimedOut(response, error)) throw new Error('The reply timed out. Check the service and try again.');
     throw error;
+  } finally {
+    reader.releaseLock();
   }
   if (!terminal) throw new Error('WEB6 closed the stream before the final event.');
   if (!received) throw new Error('WEB6 completed the stream without reply text.');

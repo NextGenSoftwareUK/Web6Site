@@ -1,6 +1,6 @@
 'use strict';
 const { execFileSync } = require('node:child_process');
-const { randomBytes } = require('node:crypto');
+const { randomBytes, randomUUID } = require('node:crypto');
 const assert = require('node:assert/strict');
 const { expect, expectWaitLayout } = require('./fixtures.cjs');
 
@@ -78,4 +78,26 @@ async function signIn(page, fixture) {
   return hostedAttempts;
 }
 
-module.exports = { createAvatar, observePendingAction, signIn, web4 };
+async function registerAgent(avatar, name, categoryScores = {}) {
+  const key = process.env.TRACK10_WEB6_ADMIN_KEY;
+  expect(Boolean(key), 'Disposable WEB6 admin key is configured').toBe(true);
+  const url = 'http://127.0.0.1:18081/v1/reasoning-network/agents';
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + avatar.jwt,
+      'Content-Type': 'application/json',
+      'X-Web6-Admin-Key': key,
+      'Idempotency-Key': randomUUID(),
+    },
+    body: JSON.stringify({ agentName: name, model: 'llama3.2', provider: 'Ollama', categoryScores }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(10000),
+  });
+  const payload = await response.json();
+  expect(response.status, String(payload.message ?? '').slice(0, 160)).toBe(200);
+  expect(payload.result.agentName).toBe(name);
+  return payload.result.id;
+}
+
+module.exports = { createAvatar, observePendingAction, registerAgent, signIn, web4 };
