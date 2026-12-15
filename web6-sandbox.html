@@ -837,6 +837,7 @@ window.signIn = async () => {
     document.getElementById('jwt').value = avatar.jwtToken;
     clearBraidView();
     clearChannelSession();
+    window.agentReset();
     note.textContent = `Signed in as ${avatar.username || username}. Calls are billed to this avatar.`;
     window.loadChatChoices?.();
   } catch (error) {
@@ -848,7 +849,10 @@ window.signIn = async () => {
   }
 };
 document.getElementById('auth-pass').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
-document.getElementById('jwt').addEventListener('change', () => window.loadChatChoices?.());
+document.getElementById('jwt').addEventListener('change', () => {
+  window.agentReset();
+  window.loadChatChoices?.();
+});
 
 function currentBearer() {
   const jwt = document.getElementById('jwt').value.trim();
@@ -1360,7 +1364,7 @@ window.calcCost = () => {
 window.calcCost();
 
 // ─── AGENT CHAT ───
-const chat = { history: [], turns: 0, calls: 0, cost: 0, memoryHolonId: null };
+const chat = { history: [], turns: 0, calls: 0, cost: 0, memoryHolonId: null, generation: 0 };
 
 function chatBubble(cls, html) {
   const log = document.getElementById('c-log');
@@ -1382,15 +1386,16 @@ function memoryKey() {
   } catch {}
   return 'web6-sandbox-memory-holon:' + who;
 }
-async function ensureMemoryHolon() {
+async function ensureMemoryHolon(turn) {
   if (chat.memoryHolonId && chat.memoryKey === memoryKey()) return chat.memoryHolonId;
   chat.memoryHolonId = null; chat.memoryKey = memoryKey();
   let stored = null;
   try { stored = localStorage.getItem(chat.memoryKey); } catch {}
   if (stored) return (chat.memoryHolonId = stored);
-  const name = 'sandbox-chat-' + crypto.randomUUID().slice(0, 8);
+  const name = 'sandbox-chat-' + turn.memoryOperationId;
   const d = await apiJson(`${BASE}/v1/holonic-memory/holons?level=User&name=${encodeURIComponent(name)}&parentHolonId=00000000-0000-0000-0000-000000000000`,
-    { method: 'POST', headers: hdrs() });
+    { method: 'POST', headers: { ...turn.headers, 'Idempotency-Key': turn.memoryOperationId } });
+  if (!currentChatTurn(turn)) throw new Error('The conversation or signed-in account changed.');
   chat.memoryHolonId = d.result?.id;
   if (!chat.memoryHolonId) throw new Error('WEB6 did not return a memory holon id.');
   try { localStorage.setItem(chat.memoryKey, chat.memoryHolonId); } catch {}
@@ -1398,21 +1403,23 @@ async function ensureMemoryHolon() {
 }
 
 window.agentReset = () => {
+  chat.generation++;
   chat.history = []; chat.turns = 0; chat.calls = 0; chat.cost = 0;
   document.getElementById('c-log').innerHTML = '<div class="msg sys">New conversation. Memory (if on) is kept across conversations.</div>';
   ['c-turns','c-calls'].forEach(id => document.getElementById(id).textContent = '0');
   document.getElementById('c-cost').textContent = '$0';
+  sbh('c-sb');
 };
 
-async function streamChat(text, model, answer) {
+async function streamChat(turn, answer) {
   sb('c-sb', 'c-sbt', 'Connecting to WEB6 for a streamed reply…');
   const response = await requestWeb6(`${BASE}/v1/complete/stream`, {
     method: 'POST',
-    headers: hdrs(),
+    headers: turn.headers,
     body: JSON.stringify({
       Provider: 'auto',
-      Model: model,
-      Messages: chat.history.slice(-12).concat({ role: 'user', content: text }),
+      Model: turn.model,
+      Messages: turn.history.concat({ role: 'user', content: turn.text }),
       MaxTokens: 600
     })
   });
@@ -1428,6 +1435,7 @@ async function streamChat(text, model, answer) {
   let received = false;
   try {
     for await (const value of response.body.pipeThrough(new TextDecoderStream())) {
+      if (!currentChatTurn(turn)) throw new Error('The conversation or signed-in account changed.');
       buffer += value;
       const frames = buffer.split('\n\n');
       buffer = frames.pop();
@@ -1457,54 +1465,92 @@ chatMode.addEventListener('change', () => {
   document.getElementById('c-agent-options').hidden = chatMode.value !== 'agent';
 });
 
-window.agentSend = async () => {
+window.agentSend = () => {
   const input = document.getElementById('c-in');
   const text = input.value.trim();
-  if (!text) return;
-  input.value = '';
+  const button = document.getElementById('c-send');
+  if (!text || button.disabled) return;
+
+  const bearer = currentBearer();
+  const history = chat.history.slice(-12);
+  const model = document.getElementById('c-model').value;
+  const mode = chatMode.value;
+  const agent = document.getElementById('c-agent').value;
+  const turn = {
+    text, bearer, history, model, mode, agent,
+    generation: chat.generation,
+    headers: { 'Content-Type': 'application/json', Authorization: bearer, 'Idempotency-Key': crypto.randomUUID() },
+    memoryOperationId: crypto.randomUUID(),
+    useMemory: document.getElementById('c-mem').checked,
+    mcp: document.getElementById('c-mcp').value.trim(),
+    body: {
+      task: text, history, taskCategory: document.getElementById('c-cat').value.trim() || 'chat',
+      model, provider: 'auto', maxSteps: 3, maxTokens: 600,
+      allowCodeExecution: document.getElementById('c-code').checked
+    }
+  };
+  return sandboxWait.run('Sending the chat request…', button, () => sendChatTurn(turn), true);
+};
+
+function currentChatTurn(turn) {
+  return turn.generation === chat.generation && turn.bearer === currentBearer();
+}
+
+async function sendChatTurn(turn) {
+  if (!currentChatTurn(turn) || turn.invalidated) {
+    throw new Error('The previous turn is no longer available to retry. Send a new message.');
+  }
+  const input = document.getElementById('c-in');
+  const { text, agent } = turn;
+  if (input.value.trim() === text) input.value = '';
   const userBubble = chatBubble('user', esc(text));
   const send = document.getElementById('c-send');
   const reset = document.getElementById('c-reset');
   send.disabled = reset.disabled = chatMode.disabled = true;
   let streamedAnswer;
   try {
-    await authenticateTestAvatar();
-    if (chatMode.value === 'stream') {
+    if (!turn.bearer) throw new Error('Sign in with your OASIS avatar first (top of the page).');
+    if (turn.mode === 'stream') {
       streamedAnswer = chatBubble('agent', '');
-      const final = await streamChat(text, document.getElementById('c-model').value, streamedAnswer);
+      const final = await streamChat(turn, streamedAnswer);
+      if (!currentChatTurn(turn)) return;
       chat.history.push({ role: 'user', content: text }, { role: 'assistant', content: streamedAnswer.textContent });
       document.getElementById('c-turns').textContent = ++chat.turns;
       sb('c-sb', 'c-sbt', `Done · ${final.Provider}/${final.Model} · ${final.CompletionTokens ?? 'unreported'} output tokens`, 'ok');
       return;
     }
-    sb('c-sb','c-sbt','Agent is working — model steps and tools run server-side…');
-    const body = {
-      task: text, history: chat.history.slice(-12), taskCategory: document.getElementById('c-cat').value.trim() || 'chat',
-      model: document.getElementById('c-model').value, provider: 'auto',
-      // A chat turn reserves only what it can spend: 3 steps of up to 600 tokens (plus one reflection call).
-      maxSteps: 3, maxTokens: 600,
-      allowCodeExecution: document.getElementById('c-code').checked
-    };
-    if (document.getElementById('c-mem').checked) body.memoryHolonId = await ensureMemoryHolon();
-    const agent = document.getElementById('c-agent').value;
+    const body = { ...turn.body };
+    if (turn.useMemory) {
+      sb('c-sb','c-sbt','Preparing the memory holon…');
+      turn.memoryHolonId ??= await ensureMemoryHolon(turn);
+      body.memoryHolonId = turn.memoryHolonId;
+      if (!currentChatTurn(turn)) throw new Error('The conversation or signed-in account changed.');
+    }
     if (agent) body.agentHolonId = agent;
-    const mcp = document.getElementById('c-mcp').value.trim();
-    if (mcp) {
-      const eq = mcp.indexOf('=');
+    if (turn.mcp) {
+      const eq = turn.mcp.indexOf('=');
       if (eq <= 0) throw new Error('MCP server must be name=https://server/mcp');
-      body.mcpServers = [{ name: mcp.slice(0, eq), url: mcp.slice(eq + 1) }];
+      body.mcpServers = [{ name: turn.mcp.slice(0, eq), url: turn.mcp.slice(eq + 1) }];
     }
+    sb('c-sb','c-sbt','Agent is working — model steps and tools run server-side…');
     let d;
-    try { d = await apiJson(`${BASE}/v1/agent/run`, { method: 'POST', headers: hdrs(), body: JSON.stringify(body) }); }
-    catch (e) {
-      if (!body.memoryHolonId || !/MemoryHolonId/.test(e.message)) throw e;
-      // The remembered memory holon is stale (deleted, or another avatar's): make a fresh one and retry once.
-      try { localStorage.removeItem(chat.memoryKey); } catch {}
-      chat.memoryHolonId = null;
-      body.memoryHolonId = await ensureMemoryHolon();
-      d = await apiJson(`${BASE}/v1/agent/run`, { method: 'POST', headers: hdrs(), body: JSON.stringify(body) });
+    try {
+      d = await apiJson(`${BASE}/v1/agent/run`, {
+        method: 'POST', headers: turn.headers, body: JSON.stringify(body)
+      });
+    } catch (error) {
+      if (currentChatTurn(turn) && body.memoryHolonId && /MemoryHolonId must be/.test(error.message)) {
+        turn.invalidated = true;
+        chat.memoryHolonId = null;
+        localStorage.removeItem(chat.memoryKey);
+        throw new Error(error.message + ' Send a new message to create a fresh memory holon.');
+      }
+      throw error;
     }
+
+    if (!currentChatTurn(turn)) return;
     const r = d.result;
+    if (!r) throw new Error('WEB6 did not return the agent run result.');
     if (r.status !== 'completed') throw new Error({ step_budget_exhausted: 'The agent ran out of steps — try a more specific question.',
       context_budget_exhausted: 'The conversation outgrew the budget reserved for this turn — start a new conversation.' }[r.status] || 'Agent stopped: ' + r.status);
     chat.history.push({ role: 'user', content: text }, { role: 'assistant', content: r.finalAnswer || '' });
@@ -1527,6 +1573,7 @@ window.agentSend = async () => {
   } catch (e) {
     userBubble.remove();
     streamedAnswer?.remove();
+    if (!currentChatTurn(turn)) return;
     chatBubble('err', esc(e.message));
     sb('c-sb','c-sbt', e.message, 'err');
     if (!input.value) input.value = text;
@@ -1535,7 +1582,7 @@ window.agentSend = async () => {
     send.disabled = reset.disabled = chatMode.disabled = false;
     input.focus();
   }
-};
+}
 
 window.agentRate = async (agentHolonId, runId, score, button) => {
   const box = button.parentElement;
@@ -1749,7 +1796,6 @@ function trackAction(name, label, mayChargeOrWrite = false) {
 
 trackAction('signIn', 'Signing in to WEB4…');
 trackAction('loadChatChoices', 'Loading agents and models…');
-trackAction('agentSend', 'Sending the chat request…', true);
 trackAction('agentRate', 'Saving feedback…', true);
 trackAction('createGrant', 'Creating a WEB4 grant…', true);
 trackAction('createLinkCode', 'Creating a link code…', true);

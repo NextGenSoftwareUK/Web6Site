@@ -31,8 +31,8 @@ test('streamed chat keeps multiline drafts and restores failed anonymous sends',
   await input.fill('First line');
   await input.press('End');
   await input.press('Shift+Enter');
-  await input.press('End');
-  await input.press('A');
+  await expect(input).toHaveValue('First line\n');
+  await page.keyboard.insertText('A');
   await expect(input).toHaveValue('First line\nA');
   await input.press('Enter');
 
@@ -44,4 +44,32 @@ test('streamed chat keeps multiline drafts and restores failed anonymous sends',
   await page.getByRole('button', { name: 'New conversation' }).click();
   await expect(page.locator('#c-log')).toContainText('New conversation');
   expect(apiRequests).toEqual([]);
+});
+
+test('Retry preserves a newer draft and refuses a turn after conversation reset', async ({ page }) => {
+  const requests = [];
+  page.on('request', request => {
+    if (/^dev\.api\.web[46]\.oasisomniverse\.one$/.test(new URL(request.url()).hostname)) {
+      requests.push(request.url());
+    }
+  });
+  await page.goto('/web6-sandbox.html');
+  const input = page.locator('#c-in');
+  await input.fill('Original turn');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const retry = page.getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeVisible();
+
+  await input.fill('Keep this newer draft');
+  page.once('dialog', dialog => dialog.accept());
+  await retry.click();
+  await expect(page.locator('#c-sbt')).toContainText('Sign in with your OASIS avatar first');
+  await expect(input).toHaveValue('Keep this newer draft');
+
+  await page.getByRole('button', { name: 'New conversation' }).click();
+  page.once('dialog', dialog => dialog.accept());
+  await retry.click();
+  await expect(page.locator('#sandbox-wait-message')).toContainText('The previous turn is no longer available to retry');
+  await expect(input).toHaveValue('Keep this newer draft');
+  expect(requests).toEqual([]);
 });
