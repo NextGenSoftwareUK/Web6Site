@@ -27,13 +27,13 @@ async function createAvatar(){
   await web4('/api/subscription/checkout/session',{planId:'free'},jwt);
   const subscriptions=await web4('/api/subscription/subscriptions/me',undefined,jwt);
   assert.ok((subscriptions.result??subscriptions).some(s=>s.planId==='free'&&s.status==='active'),'Independent active free plan readback');
-  return { username, password, jwt };
+  return { id: avatar.result.result.id, username, password, jwt };
 }
 
 async function observePendingAction(page, endpoint, button, expectStage, expectedStatus = 200) {
   let release;
   const pending = new Promise(resolve => { release = resolve; });
-  await page.route('**' + endpoint, async route => {
+  await page.route(url => url.pathname === endpoint, async route => {
     await pending;
     await route.fallback();
   });
