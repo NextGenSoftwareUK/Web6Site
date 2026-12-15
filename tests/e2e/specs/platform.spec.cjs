@@ -24,6 +24,9 @@ test('runs the public readiness check against the deployed WEB6 health endpoint'
   try {
     await button.click();
     await expect(button).toBeDisabled();
+    await expect(button).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('#sandbox-wait-time')).toHaveText(/^\d+ s$/);
+    await button.evaluate(element => element.click());
     await expect(page.getByLabel('Request in progress')).toBeVisible();
     await expect(page.locator('#p-sbt')).toHaveText('Checking WEB6 availability…');
     result = page.waitForResponse(response => response.url() === healthURL && response.request().method() === 'GET');
@@ -32,6 +35,7 @@ test('runs the public readiness check against the deployed WEB6 health endpoint'
   }
   const response = await result;
   await expect(button).toBeEnabled();
+  await expect(button).not.toHaveAttribute('aria-busy', 'true');
   await expect(page.getByLabel('Request in progress')).toBeHidden();
   expect(response.ok()).toBe(true);
   const health = await response.json();

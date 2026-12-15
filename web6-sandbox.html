@@ -64,7 +64,7 @@ nav{flex-wrap:wrap;gap:var(--space-8);padding:var(--space-12) var(--space-32);di
 .bg{background:rgba(253,216,53,.1);color:var(--gold);border:1px solid rgba(253,216,53,.32)}.bg:hover{background:rgba(253,216,53,.18);border-color:rgba(253,216,53,.6)}
 .bc{background:rgba(0,229,255,.09);color:var(--cyan);border:1px solid rgba(0,229,255,.28)}.bc:hover{background:rgba(0,229,255,.17)}
 .bv{background:rgba(0,230,118,.08);color:var(--green);border:1px solid rgba(0,230,118,.28)}.bv:hover{background:rgba(0,230,118,.16)}
-.btn:disabled{opacity:.35;cursor:not-allowed}
+button:disabled{opacity:.45;cursor:not-allowed}
 .brow{display:flex;gap:var(--space-8);flex-wrap:wrap;margin-top:var(--space-4)}
 
 .sb{display:flex;align-items:center;gap:var(--space-8);font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));padding:var(--space-8) var(--space-12);border-radius:6px;margin-bottom:var(--space-12);letter-spacing:.06em}
@@ -212,7 +212,7 @@ nav{padding-inline:var(--space-16)}
 </div>
 
 <div class="auth-card" style="max-width:900px">
-  <p class="sandbox-cold-start"><strong>First call after idle may take longer.</strong> WEB4 may need to wake up to sign you in, and WEB6 may need to start before it can contact a model or load your data. The progress indicator shows elapsed time.</p>
+  <p class="sandbox-cold-start"><strong>First call after idle may take longer.</strong> WEB4 may need to wake up to sign you in, and WEB6 may need to start before it can contact a model or load your data. The browser allows up to five minutes per request and shows elapsed time as it waits.</p>
   <label>Sign in with your OASIS avatar</label>
   <input type="text" id="auth-user" aria-label="Username or email" autocomplete="username" placeholder="Username or email">
   <input type="password" id="auth-pass" aria-label="Password" autocomplete="current-password" placeholder="Password">
@@ -735,7 +735,6 @@ process.stdout.write('\n');</div>
     const elapsed = document.getElementById('sandbox-wait-time');
     const retry = document.getElementById('sandbox-retry');
     const active = new Set();
-    const busyButtons = new WeakSet();
     let failure, timer;
 
     function render() {
@@ -766,13 +765,13 @@ process.stdout.write('\n');</div>
     }
 
     async function run(label, button, work, confirmRetry = false) {
-      if (button?.disabled || (button && busyButtons.has(button))) return;
+      if (button?.disabled) return;
       const again = () => {
         if (confirmRetry && !window.confirm('The previous request may have completed. Check the result before retrying. Retry this action?')) return;
         void run(label, button, work, confirmRetry);
       };
       if (button) {
-        busyButtons.add(button);
+        button.disabled = true;
         button.setAttribute('aria-busy', 'true');
       }
       const done = start(label, again);
@@ -783,7 +782,7 @@ process.stdout.write('\n');</div>
         done(error);
       } finally {
         if (button) {
-          busyButtons.delete(button);
+          button.disabled = false;
           button.removeAttribute('aria-busy');
         }
       }
@@ -817,10 +816,8 @@ window.signIn = async () => {
   const user = document.getElementById('auth-user');
   const pass = document.getElementById('auth-pass');
   const note = document.getElementById('auth-feedback');
-  const button = document.getElementById('auth-btn');
   const username = user.value.trim();
   if (!username || !pass.value) { note.textContent = 'Enter your username and password.'; (username ? pass : user).focus(); return; }
-  button.disabled = true;
   note.textContent = 'Authenticating with development WEB4…';
   try {
     const response = await sandboxWait.request(`${WEB4_BASE}/api/avatar/authenticate`, {
@@ -845,7 +842,6 @@ window.signIn = async () => {
     throw error;
   } finally {
     pass.value = '';
-    button.disabled = false;
   }
 };
 document.getElementById('auth-pass').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
@@ -927,73 +923,67 @@ window.sw = (name, btn) => {
 
 // ─── PLATFORM READINESS ───
 window.loadPlatformOverview = async () => {
-  const button = document.getElementById('p-run');
-  button.disabled = true;
-  try {
-    const metrics = document.getElementById('p-met');
-    const statuses = document.getElementById('p-out');
-    const health = {
-      path: '/v1/health', metric: 'pm-version',
-      value: data => data.status === 'ok' && typeof data.version === 'string' && data.version.trim() ? data.version : null
-    };
-    const checks = { health };
-    const signedIn = Boolean(document.getElementById('jwt').value.trim());
-    if (signedIn) {
-      const headers = hdrs();
-      Object.assign(checks, {
-        models: { path: '/v1/models', metric: 'pm-models', value: data => data.total, headers },
-        providers: { path: '/v1/providers', metric: 'pm-providers', value: data => data.total, headers },
-        openServ: { path: '/v1/openserv/models', metric: 'pm-openserv', value: data => Array.isArray(data) ? data.length : null, headers },
-        agents: { path: '/v1/reasoning-network/agents', metric: 'pm-agents', value: data => Array.isArray(data.result) ? data.result.length : null, headers },
-        usage: { path: '/v1/usage', metric: 'pm-usage', value: data => data.planId, headers }
-      });
-    }
-
-    metrics.querySelectorAll('.mv').forEach(element => { element.textContent = '—'; });
-    metrics.style.display = 'none';
-    statuses.classList.remove('show');
-    sb('p-sb','p-sbt','Checking WEB6 availability…');
-
-    const entries = Object.entries(checks);
-    let completed = 0;
-    const results = await Promise.all(entries.map(async ([name, check]) => {
-      const metric = document.getElementById(check.metric);
-      try {
-        const data = await apiJson(BASE + check.path, { headers: check.headers });
-        const value = data && check.value(data);
-        const valid = name === 'health' || name === 'usage'
-          ? typeof value === 'string' && value.trim()
-          : Number.isInteger(value) && value >= 0;
-        if (!valid) {
-          throw new Error(`Invalid response from ${check.path}.`);
-        }
-        metric.textContent = value;
-        return { name, path: check.path, value };
-      } catch (error) {
-        metric.textContent = 'Error';
-        return { name, path: check.path, error: error.message };
-      } finally {
-        completed++;
-        if (completed < entries.length) sb('p-sb','p-sbt',`Checked ${completed} of ${entries.length} WEB6 endpoints…`);
-      }
-    }));
-
-    metrics.style.display = '';
-    const failures = results.filter(result => result.error);
-    show('p-out', JSON.stringify({ scope: signedIn ? 'signed-in' : 'public', checks: results }, null, 2));
-    if (failures.length) {
-      const message = 'Readiness check failed for: ' + failures.map(result => result.name).join(', ') + '. See the diagnostics for details.';
-      sb('p-sb','p-sbt',message,'err');
-      throw new Error(message);
-    }
-
-    const message = signedIn
-      ? 'All WEB6 development readiness checks passed.'
-      : 'Public WEB6 health check passed. Sign in to check models, providers, agents and usage.';
-    sb('p-sb','p-sbt',message,'ok');
-  } finally {
-    button.disabled = false;
+  const metrics = document.getElementById('p-met');
+  const statuses = document.getElementById('p-out');
+  const health = {
+    path: '/v1/health', metric: 'pm-version',
+    value: data => data.status === 'ok' && typeof data.version === 'string' && data.version.trim() ? data.version : null
+  };
+  const checks = { health };
+  const signedIn = Boolean(document.getElementById('jwt').value.trim());
+  if (signedIn) {
+    const headers = hdrs();
+    Object.assign(checks, {
+      models: { path: '/v1/models', metric: 'pm-models', value: data => data.total, headers },
+      providers: { path: '/v1/providers', metric: 'pm-providers', value: data => data.total, headers },
+      openServ: { path: '/v1/openserv/models', metric: 'pm-openserv', value: data => Array.isArray(data) ? data.length : null, headers },
+      agents: { path: '/v1/reasoning-network/agents', metric: 'pm-agents', value: data => Array.isArray(data.result) ? data.result.length : null, headers },
+      usage: { path: '/v1/usage', metric: 'pm-usage', value: data => data.planId, headers }
+    });
   }
+
+  metrics.querySelectorAll('.mv').forEach(element => { element.textContent = '—'; });
+  metrics.style.display = 'none';
+  statuses.classList.remove('show');
+  sb('p-sb','p-sbt','Checking WEB6 availability…');
+
+  const entries = Object.entries(checks);
+  let completed = 0;
+  const results = await Promise.all(entries.map(async ([name, check]) => {
+    const metric = document.getElementById(check.metric);
+    try {
+      const data = await apiJson(BASE + check.path, { headers: check.headers });
+      const value = data && check.value(data);
+      const valid = name === 'health' || name === 'usage'
+        ? typeof value === 'string' && value.trim()
+        : Number.isInteger(value) && value >= 0;
+      if (!valid) {
+        throw new Error(`Invalid response from ${check.path}.`);
+      }
+      metric.textContent = value;
+      return { name, path: check.path, value };
+    } catch (error) {
+      metric.textContent = 'Error';
+      return { name, path: check.path, error: error.message };
+    } finally {
+      completed++;
+      if (completed < entries.length) sb('p-sb','p-sbt',`Checked ${completed} of ${entries.length} WEB6 endpoints…`);
+    }
+  }));
+
+  metrics.style.display = '';
+  const failures = results.filter(result => result.error);
+  show('p-out', JSON.stringify({ scope: signedIn ? 'signed-in' : 'public', checks: results }, null, 2));
+  if (failures.length) {
+    const message = 'Readiness check failed for: ' + failures.map(result => result.name).join(', ') + '. See the diagnostics for details.';
+    sb('p-sb','p-sbt',message,'err');
+    throw new Error(message);
+  }
+
+  const message = signedIn
+    ? 'All WEB6 development readiness checks passed.'
+    : 'Public WEB6 health check passed. Sign in to check models, providers, agents and usage.';
+  sb('p-sb','p-sbt',message,'ok');
 };
 
 // ─── BRAID ───
@@ -1504,9 +1494,8 @@ async function sendChatTurn(turn) {
   const { text, agent } = turn;
   if (input.value.trim() === text) input.value = '';
   const userBubble = chatBubble('user', esc(text));
-  const send = document.getElementById('c-send');
   const reset = document.getElementById('c-reset');
-  send.disabled = reset.disabled = chatMode.disabled = true;
+  reset.disabled = chatMode.disabled = true;
   let streamedAnswer;
   try {
     if (!turn.bearer) throw new Error('Sign in with your OASIS avatar first (top of the page).');
@@ -1579,7 +1568,7 @@ async function sendChatTurn(turn) {
     if (!input.value) input.value = text;
     throw e;
   } finally {
-    send.disabled = reset.disabled = chatMode.disabled = false;
+    reset.disabled = chatMode.disabled = false;
     input.focus();
   }
 }
