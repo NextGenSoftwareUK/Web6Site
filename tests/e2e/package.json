@@ -5,6 +5,7 @@
     "test": "playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "1.58.2"
+    "@playwright/test": "1.58.2",
+    "@oasisomniverse/web6-api": "2.2.0"
   }
 }

@@ -552,76 +552,114 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
       <div class="cs">This demo loads the npm package via esm.sh. The same code runs in Node.js or any bundler.</div>
 
       <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--gold);margin-bottom:8px">Install</div>
-      <div class="snippet">npm install @oasisomniverse/web6-api</div>
+      <p>Use Node.js 24 and save each example as its own <code>.mjs</code> file. Set <code>OASIS_WEB4_JWT</code> in your environment to a dev WEB4 avatar token with the necessary WEB6 allowance. Inference uses that avatar’s allowance.</p>
+      <div class="snippet" data-npm-example="install">npm install @oasisomniverse/web6-api@2.2.0</div>
 
       <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--gold);margin-bottom:8px">AI Completion with BRAID</div>
-      <div class="snippet">import { Web6Client } from '@oasisomniverse/web6-api';
+      <div class="snippet" data-npm-example="completion">import { Web6Client } from '@oasisomniverse/web6-api';
 
+const jwt = process.env.OASIS_WEB4_JWT;
+if (!jwt) throw new Error('Set OASIS_WEB4_JWT to a dev WEB4 avatar token.');
 const web6 = new Web6Client({ baseUrl: 'https://dev.api.web6.oasisomniverse.one' });
-web6.setToken('&lt;your-oasis-avatar-jwt&gt;');  // from POST dev.api.web4…/api/avatar/authenticate
+web6.setToken(jwt);
 
-const { result } = await web6.completion.complete({
+const { isError, message, result } = await web6.completion.complete({
   Provider: 'auto',
   Model: 'auto',
-  Messages: [{ Role: 'user', Content: 'Your prompt here' }],
-  UseHolonicBraid: true,   // Generator/Solver split — 74× cost reduction
+  Messages: [{ Role: 'user', Content: 'Name two benefits of off-peak database backups.' }],
+  UseHolonicBraid: true,
   UseFAHRN: true,
   FahrnTaskType: 'general',
   Routing: { Priority: 'cost', Fallback: true },
 });
 
+if (isError || !result) throw new Error(message || 'WEB6 returned no completion.');
 console.log(result.content);
 console.log(`$${result.estimatedCostUSD} via ${result.provider}/${result.model}`);</div>
 
       <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--gold);margin-bottom:8px">FAHRN Multi-Agent Dispatch</div>
-      <div class="snippet">const { result } = await web6.fahrnSolve.solve({
-  problem: 'Design a zero-downtime Postgres migration for a 50M-row table',
+      <div class="snippet" data-npm-example="fahrn">import { Web6Client } from '@oasisomniverse/web6-api';
+
+const jwt = process.env.OASIS_WEB4_JWT;
+if (!jwt) throw new Error('Set OASIS_WEB4_JWT to a dev WEB4 avatar token.');
+const web6 = new Web6Client({ baseUrl: 'https://dev.api.web6.oasisomniverse.one' });
+web6.setToken(jwt);
+
+const { isError, message, result } = await web6.fahrnSolve.solve({
+  problem: 'Outline a zero-downtime schema migration in five steps.',
   taskType: 'architecture',
-  mode: 'Parallel',          // Serial | Parallel | Debate | Voting | Decomposed
+  mode: 'Parallel',
   maxTotalTokens: 8000,
   maxCostUsd: 0.50,
 });
 
+if (isError || !result) throw new Error(message || 'WEB6 returned no FAHRN result.');
 console.log(result.answer);
 console.log('Agents used:', result.agentsUsed);
 console.log('BRAID graph reused:', result.braidGraphWasReused);</div>
 
       <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--gold);margin-bottom:8px">OpenServ Provider — one SERV key, all models</div>
-      <div class="snippet">// Read OpenServ's live model catalogue (authenticated)
-const response = await fetch('https://dev.api.web6.oasisomniverse.one/v1/openserv/models',
-  { headers: { Authorization: 'Bearer &lt;your-oasis-jwt&gt;' } }
-);
-const models = await response.json();
+      <div class="snippet" data-npm-example="openserv">import { Web6Client } from '@oasisomniverse/web6-api';
 
-// Route a completion through OpenServ
-const { result } = await web6.completion.complete({
-  Provider: 'openserv',   // GPT-5, Claude, Gemini, Grok, DeepSeek via SERV gateway
+const jwt = process.env.OASIS_WEB4_JWT;
+if (!jwt) throw new Error('Set OASIS_WEB4_JWT to a dev WEB4 avatar token.');
+const baseUrl = 'https://dev.api.web6.oasisomniverse.one';
+const web6 = new Web6Client({ baseUrl });
+web6.setToken(jwt);
+
+const response = await fetch(baseUrl + '/v1/openserv/models', {
+  headers: { Authorization: 'Bearer ' + jwt },
+});
+if (!response.ok) throw new Error(`OpenServ model catalogue: HTTP ${response.status}`);
+const catalogue = await response.json();
+if (catalogue.isError) throw new Error(catalogue.message);
+console.log(catalogue.result);
+
+const { isError, message, result } = await web6.completion.complete({
+  Provider: 'openserv',
   Model: 'auto',
-  Messages: [{ Role: 'user', Content: 'Hello via OpenServ' }],
-});</div>
+  Messages: [{ Role: 'user', Content: 'Say hello in one sentence.' }],
+});
+if (isError || !result) throw new Error(message || 'OpenServ returned no completion.');
+console.log(result.content);</div>
 
       <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--gold);margin-bottom:8px">Streaming SSE</div>
-      <div class="snippet">// The SDK buffers SSE, so stream with fetch to see tokens as they arrive.
-const res = await fetch('https://dev.api.web6.oasisomniverse.one/v1/complete/stream', {
+      <div class="snippet" data-npm-example="stream">const jwt = process.env.OASIS_WEB4_JWT;
+if (!jwt) throw new Error('Set OASIS_WEB4_JWT to a dev WEB4 avatar token.');
+
+const response = await fetch('https://dev.api.web6.oasisomniverse.one/v1/complete/stream', {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + jwt,
-             'Idempotency-Key': crypto.randomUUID() },
-  body: JSON.stringify({ Provider: 'auto',
-    Messages: [{ Role: 'user', Content: 'Write a long technical document...' }] }),
+  headers: {
+    'Content-Type': 'application/json',
+    Authorization: 'Bearer ' + jwt,
+    'Idempotency-Key': crypto.randomUUID(),
+  },
+  body: JSON.stringify({
+    Provider: 'auto',
+    Messages: [{ Role: 'user', Content: 'Explain server-sent events in three sentences.' }],
+  }),
 });
-const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+if (!response.ok) throw new Error(`WEB6 streaming completion: HTTP ${response.status}`);
+if (!response.body) throw new Error('WEB6 returned no response stream.');
+
+const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
 let buffer = '';
+let complete = false;
 for (;;) {
   const { value, done } = await reader.read();
   if (done) break;
   buffer += value;
-  const frames = buffer.split('\n\n'); buffer = frames.pop();
-  for (const f of frames) {
-    if (!f.startsWith('data: ')) continue;
-    const chunk = JSON.parse(f.slice(6));   // { Delta, Done, Provider, Model, ... }
+  const frames = buffer.split('\n\n');
+  buffer = frames.pop();
+  for (const frame of frames) {
+    if (!frame.startsWith('data: ')) continue;
+    const chunk = JSON.parse(frame.slice(6));
     if (chunk.Delta) process.stdout.write(chunk.Delta);
+    if (chunk.Done) complete = true;
   }
-}</div>
+}
+if (!complete) throw new Error('WEB6 closed the stream before the final event.');
+process.stdout.write('\n');</div>
     </div>
   </div>
 
