@@ -1,5 +1,6 @@
 'use strict';
 
+const { execFileSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { test, expect } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, registerAgent, signIn } = require('../isolated-fixtures.cjs');
@@ -45,5 +46,42 @@ test('reads the OpenServ catalogue and agent registry and estimates FAHRN cost',
   await expect(dispatchStatus).toContainText('2000 tokens');
   await expect(page.locator('#f-estimate')).toBeVisible();
 
+  expect(hostedAttempts).toEqual([]);
+});
+
+test('solves a serial FAHRN task and settles the actual provider tokens', async ({ page }) => {
+  test.setTimeout(195000);
+  page.setDefaultTimeout(150000);
+  const avatar = await createAvatar();
+  const taskType = 'mathematics';
+  await registerAgent(avatar, 'track10-fahrn-' + randomUUID(), { [taskType]: 0.99 });
+  const hostedAttempts = await signIn(page, avatar);
+  await page.getByRole('tab', { name: 'FAHRN + OpenServ' }).click();
+  await page.getByLabel('Dispatch Mode').selectOption('serial');
+  await page.locator('#panel-fahrn').getByLabel('Task Type').selectOption(taskType);
+  const problem = 'What is 18 plus 7? Give the numeric answer and briefly explain the arithmetic.';
+  await page.getByLabel('Problem').fill(problem);
+
+  const solve = await observePendingAction(
+    page, '/web6/v1/fahrn/solve', page.getByRole('button', { name: 'Solve Now' }),
+    () => expect(page.locator('#f-sbt')).toContainText('mode=serial'));
+  expect(solve.request().postDataJSON()).toMatchObject({ problem, taskType, mode: 'serial' });
+  const { result } = await solve.json();
+  expect(result.taskTypeClassified).toBe(taskType);
+  expect(result.providers.map(provider => provider.toLowerCase())).toContain('ollama');
+  expect(result.agentsUsed).toHaveLength(1);
+  expect(result.totalTokensUsed).toBeGreaterThan(0);
+  expect(result.answer).toMatch(/\b25\b/);
+  await expect(page.locator('#f-out')).toHaveText(result.answer);
+  await expect(page.locator('#f-trace')).toContainText(result.agentsUsed[0]);
+
+  await expect.poll(() => {
+    const filter = { UserId: avatar.id, Endpoint: '/v1/fahrn/solve', MeterCategory: 'ai.tokens' };
+    const query = 'const rows=db.getSiblingDB("OASISAPI_DEV").getCollection("subscription_usage_events").find('
+      + JSON.stringify(filter) + ').toArray();'
+      + 'print(JSON.stringify(rows.map(row => ({ status: String(row.Status).toLowerCase(), '
+      + 'units: Number(row.Units), hasReceipt: Boolean(row.ProviderRequestId) }))));';
+    return JSON.parse(execFileSync('docker', ['exec', 'web6-track10-mongo', 'mongosh', '--quiet', '--eval', query], { encoding: 'utf8' }));
+  }, { timeout: 20000 }).toEqual([{ status: 'settled', units: result.totalTokensUsed, hasReceipt: true }]);
   expect(hostedAttempts).toEqual([]);
 });
