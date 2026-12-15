@@ -1,4 +1,6 @@
 const { test, expect } = require('../fixtures.cjs');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const tabs = [
   ['Agent Chat', 'chat'],
@@ -13,7 +15,19 @@ const tabs = [
   ['npm Usage', 'code'],
 ];
 
-test('each tab opens and produces an anonymous review screenshot', async ({ page }, testInfo) => {
+async function checkApprovedScreenshot(target, testInfo, name, options) {
+  const baseline = path.join(__dirname, '..', '__screenshots__', testInfo.project.name, name);
+  if (fs.existsSync(baseline)) {
+    await expect.soft(target).toHaveScreenshot(name, options);
+    return;
+  }
+
+  await target.screenshot({ ...options, path: testInfo.outputPath('visual-candidates', name) });
+  expect.soft(false, `Approved screenshot missing for ${testInfo.project.name}/${name}`).toBe(true);
+}
+
+test('each tab opens and matches its approved screenshot', async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
   await page.goto('/web6-sandbox.html');
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   await expect(page.locator('#jwt')).toHaveValue('');
@@ -22,9 +36,8 @@ test('each tab opens and produces an anonymous review screenshot', async ({ page
   const response = await page.request.get(icon);
   expect(response.ok()).toBe(true);
   await expect(page.getByRole('tab')).toHaveCount(tabs.length);
-  await page.locator('.auth-card').screenshot({
-    path: testInfo.outputPath('review', 'header.png'), animations: 'disabled',
-  });
+
+  await checkApprovedScreenshot(page.locator('.auth-card'), testInfo, 'header.png', { animations: 'disabled' });
 
   for (const [name, panel] of tabs) {
     const tab = page.getByRole('tab', { name, exact: true });
@@ -32,8 +45,6 @@ test('each tab opens and produces an anonymous review screenshot', async ({ page
     await expect(tab).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#panel-' + panel)).toBeVisible();
     await expect(page.locator('.panel:visible')).toHaveCount(1);
-    await page.screenshot({
-      path: testInfo.outputPath('review', panel + '.png'), fullPage: true, animations: 'disabled',
-    });
+    await checkApprovedScreenshot(page, testInfo, panel + '.png', { fullPage: true, animations: 'disabled' });
   }
 });

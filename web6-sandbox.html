@@ -7,8 +7,10 @@
 <title>WEB6 — Live Agent Platform Demo</title>
 <link rel="icon" type="image/png" href="./web6-sandbox-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./web6-sandbox-spacing.css">
 <style>
 :root {
+  --minimum-copy-size:0px;
   --gold:#fdd835; --gold-dim:rgba(253,216,53,.14);
   --cyan:#00e5ff; --cyan-dim:rgba(0,229,255,.14);
   --green:#00e676; --red:#ff5252;
@@ -18,54 +20,54 @@
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;font-size:15px;line-height:1.6;overflow-x:hidden}
+body{background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;font-size:max(15px,var(--minimum-copy-size));line-height:1.6;overflow-x:hidden}
 
-nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:flex;align-items:center;justify-content:space-between;background:rgba(3,7,20,.93);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
-.nb{font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;letter-spacing:.2em;color:#fff;text-decoration:none}.nb span{color:var(--gold)}
-.nt{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.16em;color:var(--cyan);border:1px solid var(--border-c);border-radius:4px;padding:3px 9px}
+nav{flex-wrap:wrap;gap:var(--space-8);padding:var(--space-12) var(--space-32);display:flex;align-items:center;justify-content:space-between;background:rgba(3,7,20,.93);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+.nb{font-family:'Orbitron',sans-serif;font-size:max(12px,var(--minimum-copy-size));font-weight:700;letter-spacing:.2em;color:#fff;text-decoration:none}.nb span{color:var(--gold)}
+.nt{font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));letter-spacing:.16em;color:var(--cyan);border:1px solid var(--border-c);border-radius:4px;padding:var(--space-4) var(--space-8)}
 
-.hero{padding:104px 32px 36px;max-width:880px;margin:0 auto;text-align:center}
-.kicker{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.3em;color:var(--gold);margin-bottom:16px;text-transform:uppercase}
-.hero h1{font-family:'Orbitron',sans-serif;font-size:clamp(1.5rem,4vw,2.6rem);font-weight:900;color:var(--head);line-height:1.14;margin-bottom:14px}
+.hero{padding:var(--space-48) var(--space-32) var(--space-32);max-width:880px;margin:0 auto;text-align:center}
+.kicker{font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));letter-spacing:.3em;color:var(--gold);margin-bottom:var(--space-16);text-transform:uppercase}
+.hero h1{font-family:'Orbitron',sans-serif;font-size:clamp(1.5rem,4vw,2.6rem);font-weight:900;color:var(--head);line-height:1.4;margin-bottom:var(--space-16)}
 .hero h1 em{color:var(--gold);font-style:normal}
 .hero p{color:var(--text);font-size:1rem;max-width:640px;margin:0 auto}
 
-.wrap{max-width:900px;margin:0 auto;padding:0 28px}
+.wrap{max-width:900px;margin:0 auto;padding:0 var(--space-32)}
 
-.auth-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px 20px;margin:28px auto;max-width:900px;width:calc(100% - 56px);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.auth-card label{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.14em;color:var(--gold);white-space:nowrap}
-.auth-card input{flex:1;min-width:220px;background:rgba(0,0,0,.45);border:1px solid rgba(253,216,53,.22);border-radius:6px;padding:8px 12px;color:var(--textb);font-family:'Share Tech Mono',monospace;font-size:11px;outline:none}
+.auth-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:var(--space-16) var(--space-24);margin:var(--space-32) auto;max-width:900px;width:calc(100% - var(--space-24) - var(--space-32));display:flex;align-items:center;gap:var(--space-12);flex-wrap:wrap}
+.auth-card label{font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));letter-spacing:.14em;color:var(--gold);white-space:nowrap}
+.auth-card input{flex:1;min-width:220px;background:rgba(0,0,0,.45);border:1px solid rgba(253,216,53,.22);border-radius:6px;color:var(--textb);font-family:'Share Tech Mono',monospace;font-size:max(11px,var(--minimum-copy-size));outline:none}
 .auth-card input:focus{border-color:rgba(253,216,53,.55)}
-.auth-note{flex-basis:100%;font-size:12px;color:var(--text)}.auth-note a{color:var(--cyan);text-decoration:none}
+.auth-note{flex-basis:100%;font-size:max(12px,var(--minimum-copy-size));color:var(--text)}.auth-note a{color:var(--cyan);text-decoration:none}
 
-.tabs-row{max-width:900px;width:calc(100% - 56px);margin:0 auto;border-bottom:1px solid var(--border)}
-.tabs{display:flex;gap:2px;overflow-x:auto}
-.tab{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:.1em;color:var(--text);background:none;border:none;border-bottom:2px solid transparent;padding:9px 17px;cursor:pointer;transition:color .2s,border-color .2s;text-transform:uppercase}
+.tabs-row{max-width:900px;width:calc(100% - var(--space-24) - var(--space-32));margin:0 auto;border-bottom:1px solid var(--border)}
+.tabs{display:flex;flex-wrap:wrap;gap:var(--space-8)}
+.tab{font-family:'Share Tech Mono',monospace;font-size:max(11px,var(--minimum-copy-size));letter-spacing:.1em;color:var(--text);background:none;border:none;border-bottom:2px solid transparent;cursor:pointer;transition:color .2s,border-color .2s;text-transform:uppercase}
 .tab:hover{color:var(--textb)}.tab.active{color:var(--gold);border-bottom-color:var(--gold)}
 
-.panels{max-width:900px;width:calc(100% - 56px);margin:0 auto;padding:28px 0 80px}
+.panels{max-width:900px;width:calc(100% - var(--space-24) - var(--space-32));margin:0 auto;padding:var(--space-32) 0 calc(var(--space-48) + var(--space-32))}
 .panel{display:none}.panel.active{display:block}
 
-.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:22px;margin-bottom:18px}
-.ct{font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--head);margin-bottom:5px}
-.cs{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.06em;color:var(--text);margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:var(--space-24);margin-bottom:var(--space-16)}
+.ct{font-family:'Orbitron',sans-serif;font-size:max(12px,var(--minimum-copy-size));font-weight:700;letter-spacing:.1em;color:var(--head);margin-bottom:var(--space-4)}
+.cs{font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));letter-spacing:.06em;color:var(--text);margin-bottom:var(--space-16)}
 
-.fl{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
-.fl label{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.13em;color:var(--gold);text-transform:uppercase}
-.fl input,.fl textarea,.fl select{background:rgba(0,0,0,.42);border:1px solid rgba(253,216,53,.2);border-radius:6px;padding:8px 11px;color:var(--textb);font-family:'Rajdhani',sans-serif;font-size:14px;outline:none;width:100%}
+.fl{display:flex;flex-direction:column;gap:var(--space-4);margin-bottom:var(--space-12)}
+.fl label{font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));letter-spacing:.13em;color:var(--gold);text-transform:uppercase}
+.fl input,.fl textarea,.fl select{background:rgba(0,0,0,.42);border:1px solid rgba(253,216,53,.2);border-radius:6px;color:var(--textb);font-family:'Rajdhani',sans-serif;font-size:max(14px,var(--minimum-copy-size));outline:none;width:100%}
 .fl textarea{resize:vertical;min-height:68px}
 .fl input:focus,.fl textarea:focus,.fl select:focus{border-color:rgba(253,216,53,.5)}
 .fl select option{background:#0a1535}
-.r2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-12)}
 
-.btn{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;border:none;border-radius:6px;padding:9px 18px;cursor:pointer;transition:all .2s}
+.btn{font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));letter-spacing:.1em;text-transform:uppercase;border:none;border-radius:6px;cursor:pointer;transition:all .2s}
 .bg{background:rgba(253,216,53,.1);color:var(--gold);border:1px solid rgba(253,216,53,.32)}.bg:hover{background:rgba(253,216,53,.18);border-color:rgba(253,216,53,.6)}
 .bc{background:rgba(0,229,255,.09);color:var(--cyan);border:1px solid rgba(0,229,255,.28)}.bc:hover{background:rgba(0,229,255,.17)}
 .bv{background:rgba(0,230,118,.08);color:var(--green);border:1px solid rgba(0,230,118,.28)}.bv:hover{background:rgba(0,230,118,.16)}
 .btn:disabled{opacity:.35;cursor:not-allowed}
-.brow{display:flex;gap:9px;flex-wrap:wrap;margin-top:4px}
+.brow{display:flex;gap:var(--space-8);flex-wrap:wrap;margin-top:var(--space-4)}
 
-.sb{display:flex;align-items:center;gap:9px;font-family:'Share Tech Mono',monospace;font-size:10px;padding:8px 12px;border-radius:6px;margin-bottom:12px;letter-spacing:.06em}
+.sb{display:flex;align-items:center;gap:var(--space-8);font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));padding:var(--space-8) var(--space-12);border-radius:6px;margin-bottom:var(--space-12);letter-spacing:.06em}
 .sb.info{background:rgba(0,229,255,.07);color:var(--cyan);border:1px solid rgba(0,229,255,.18)}
 .sb.ok{background:rgba(0,230,118,.07);color:var(--green);border:1px solid rgba(0,230,118,.2)}
 .sb.err{background:rgba(255,82,82,.07);color:var(--red);border:1px solid rgba(255,82,82,.2)}
@@ -74,100 +76,125 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
 .dot.pulse{animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
 
-.out{background:#020810;border:1px solid var(--border-c);border-radius:8px;padding:13px 15px;font-family:'Share Tech Mono',monospace;font-size:10px;color:#7ecfff;white-space:pre-wrap;word-break:break-word;max-height:300px;overflow-y:auto;line-height:1.7;display:none;margin-top:10px}
+.out{background:#020810;border:1px solid var(--border-c);border-radius:8px;padding:var(--space-12) var(--space-16);font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));color:#7ecfff;white-space:pre-wrap;word-break:break-word;max-height:300px;overflow-y:auto;line-height:1.7;display:none;margin-top:var(--space-12)}
 .out.show{display:block}
 
-.mmd{background:#020810;border:1px solid rgba(253,216,53,.13);border-radius:8px;padding:13px 15px;font-family:'Share Tech Mono',monospace;font-size:10px;color:#8fb8d0;white-space:pre;overflow-x:auto;line-height:1.65;display:none;margin-top:10px}
+.mmd{background:#020810;border:1px solid rgba(253,216,53,.13);border-radius:8px;padding:var(--space-12) var(--space-16);font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));color:#8fb8d0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;display:none;margin-top:var(--space-12)}
 .mmd.show{display:block}
 
-.trace{background:#020810;border-left:3px solid var(--gold);border-radius:0 6px 6px 0;padding:11px 13px;font-family:'Share Tech Mono',monospace;font-size:10px;color:#9cb8d0;white-space:pre-wrap;word-break:break-word;max-height:180px;overflow-y:auto;display:none;margin-top:8px}
+.trace{background:#020810;border-left:3px solid var(--gold);border-radius:0 6px 6px 0;padding:var(--space-12) var(--space-12);font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));color:#9cb8d0;white-space:pre-wrap;word-break:break-word;max-height:180px;overflow-y:auto;display:none;margin-top:var(--space-8)}
 .trace.show{display:block}
 
-.mrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:12px}
-.met{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:11px 13px;text-align:center}
+.mrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:var(--space-12);margin-top:var(--space-12)}
+.met{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:var(--space-12) var(--space-12);text-align:center}
 .mv{font-family:'Orbitron',sans-serif;font-size:1.2rem;font-weight:700;color:var(--head)}.mv.g{color:var(--gold)}.mv.c{color:var(--cyan)}.mv.gr{color:var(--green)}
-.ml{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.1em;color:var(--text);text-transform:uppercase;margin-top:3px}
+.ml{font-family:'Share Tech Mono',monospace;font-size:max(9px,var(--minimum-copy-size));letter-spacing:.1em;color:var(--text);text-transform:uppercase;margin-top:var(--space-4)}
 
-.braid-flow{display:grid;grid-template-columns:1fr 32px 1fr;align-items:center;gap:0;margin:16px 0}
-.bn{background:var(--card2);border-radius:10px;padding:14px;text-align:center;border:1px solid var(--border)}
+.braid-flow{display:grid;grid-template-columns:1fr 32px 1fr;align-items:center;gap:0;margin:var(--space-16) 0}
+.bn{background:var(--card2);border-radius:10px;padding:var(--space-16);text-align:center;border:1px solid var(--border)}
 .bn.gen{border-color:var(--gold);box-shadow:0 0 16px rgba(253,216,53,.14)}
 .bn.sol{border-color:var(--cyan);box-shadow:0 0 16px rgba(0,229,255,.12)}
-.bnl{font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:.1em;font-weight:700;color:var(--head);margin-bottom:5px}
-.bnd{font-size:11px;color:var(--text)}
-.bnm{font-family:'Share Tech Mono',monospace;font-size:10px;margin-top:7px}
+.bnl{font-family:'Orbitron',sans-serif;font-size:max(10px,var(--minimum-copy-size));letter-spacing:.1em;font-weight:700;color:var(--head);margin-bottom:var(--space-4)}
+.bnd{font-size:max(11px,var(--minimum-copy-size));color:var(--text)}
+.bnm{font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));margin-top:var(--space-8)}
 .bn.gen .bnm{color:var(--gold)}.bn.sol .bnm{color:var(--cyan)}
 .barr{text-align:center;font-size:17px;color:var(--border)}.barr.lit{color:var(--gold)}
 
-.alist{display:flex;flex-direction:column;gap:7px;margin-top:11px}
-.ai{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:9px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px}
-.an{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--textb)}
-.am{font-size:11px;color:var(--text);display:flex;gap:12px}
-.ak{color:var(--gold);font-family:'Orbitron',sans-serif;font-size:10px}
-.ap{font-size:9px;padding:2px 7px;border-radius:4px;background:var(--gold-dim);color:var(--gold);border:1px solid rgba(253,216,53,.2)}
+.alist{display:flex;flex-direction:column;gap:var(--space-8);margin-top:var(--space-12)}
+.ai{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:var(--space-8) var(--space-12);display:flex;align-items:center;justify-content:space-between;gap:var(--space-12)}
+.an{font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));color:var(--textb)}
+.am{font-size:max(11px,var(--minimum-copy-size));color:var(--text);display:flex;gap:var(--space-12)}
+.ak{color:var(--gold);font-family:'Orbitron',sans-serif;font-size:max(10px,var(--minimum-copy-size))}
+.ap{font-size:max(9px,var(--minimum-copy-size));padding:var(--space-4) var(--space-8);border-radius:4px;background:var(--gold-dim);color:var(--gold);border:1px solid rgba(253,216,53,.2)}
 .ap.os{background:var(--cyan-dim);color:var(--cyan);border-color:rgba(0,229,255,.22)}
 
-.htree{display:flex;flex-direction:column;gap:5px;margin:14px 0}
+.htree{display:flex;flex-direction:column;gap:var(--space-4);margin:var(--space-16) 0}
 .hrow{display:flex;align-items:center}
-.hn{flex:1;border-radius:6px;padding:8px 13px;font-family:'Share Tech Mono',monospace;font-size:10px;border:1px solid transparent;display:flex;align-items:center;justify-content:space-between;transition:box-shadow .3s}
+.hn{flex:1;border-radius:6px;padding:var(--space-8) var(--space-12);font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));border:1px solid transparent;display:flex;align-items:center;justify-content:space-between;transition:box-shadow .3s}
 .hn.active{box-shadow:0 0 10px var(--cyan-dim)}
-.hbadge{font-size:9px;padding:2px 7px;border-radius:4px;background:rgba(0,229,255,.08);color:var(--cyan);border:1px solid rgba(0,229,255,.22)}
+.hbadge{font-size:max(9px,var(--minimum-copy-size));padding:var(--space-4) var(--space-8);border-radius:4px;background:rgba(0,229,255,.08);color:var(--cyan);border:1px solid rgba(0,229,255,.22)}
 .hbadge.stored{background:rgba(0,230,118,.08);color:var(--green);border-color:rgba(0,230,118,.22)}
 
-.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
-.ccol{background:var(--card2);border-radius:10px;padding:16px;border:1px solid var(--border)}
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-16);margin:var(--space-16) 0}
+.ccol{background:var(--card2);border-radius:10px;padding:var(--space-16);border:1px solid var(--border)}
 .ccol.brd{border-color:rgba(0,230,118,.28)}
-.cct{font-family:'Orbitron',sans-serif;font-size:10px;font-weight:700;letter-spacing:.1em;color:var(--head);margin-bottom:12px}
+.cct{font-family:'Orbitron',sans-serif;font-size:max(10px,var(--minimum-copy-size));font-weight:700;letter-spacing:.1em;color:var(--head);margin-bottom:var(--space-12)}
 .ccol.brd .cct{color:var(--green)}
-.cline{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.cline{display:flex;justify-content:space-between;font-size:max(12px,var(--minimum-copy-size));padding:var(--space-4) 0;border-bottom:1px solid rgba(255,255,255,.05)}
 .cline:last-child{border-bottom:none}
 .cline .v{font-family:'Share Tech Mono',monospace;color:var(--textb)}.v.bad{color:var(--red)}.v.good{color:var(--green)}
-.sbanner{background:rgba(0,230,118,.07);border:1px solid rgba(0,230,118,.22);border-radius:8px;padding:13px 16px;text-align:center;margin-top:14px}
+.sbanner{background:rgba(0,230,118,.07);border:1px solid rgba(0,230,118,.22);border-radius:8px;padding:var(--space-12) var(--space-16);text-align:center;margin-top:var(--space-16)}
 .sbig{font-family:'Orbitron',sans-serif;font-size:2rem;font-weight:900;color:var(--green)}
-.slabel{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text)}
+.slabel{font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));color:var(--text)}
 
 /* code block for npm snippet */
-.snippet{background:#020810;border:1px solid rgba(0,229,255,.12);border-radius:8px;padding:14px 16px;font-family:'Share Tech Mono',monospace;font-size:11px;color:#7ecfff;margin-bottom:14px;overflow-x:auto;white-space:pre;line-height:1.65}
+.snippet{background:#020810;border:1px solid rgba(0,229,255,.12);border-radius:8px;padding:var(--space-16) var(--space-16);font-family:'Share Tech Mono',monospace;font-size:max(11px,var(--minimum-copy-size));color:#7ecfff;margin-bottom:var(--space-16);overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.65}
 
 @media(max-width:620px){
   .r2{grid-template-columns:1fr}
   .cgrid{grid-template-columns:1fr}
-  .braid-flow{grid-template-columns:1fr;gap:8px}
+  .braid-flow{grid-template-columns:1fr;gap:var(--space-8)}
   .barr{transform:rotate(90deg)}
-  .panels,.tabs-row,.auth-card{width:calc(100% - 24px)}
-  .hero{padding:96px 16px 28px}
+  .panels,.tabs-row,.auth-card{width:calc(100% - var(--space-24))}
 }
+button, input, select, textarea, a {
+  min-inline-size:44px;min-block-size:44px;line-height:1.4;
+}
+button,input:not([type=checkbox]),select,textarea{padding:var(--space-12);max-inline-size:100%}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{
+  outline:2px solid var(--cyan);outline-offset:var(--space-4)
+}
+a{display:inline-flex;align-items:center;vertical-align:middle}
+.cmp-scroll+p{display:flex;flex-wrap:wrap;gap:var(--space-8)}
+.cmp-scroll+p a{padding-inline:var(--space-4)}
+.toggle{min-block-size:44px;gap:var(--space-8);padding:var(--space-12)}
+.toggle input{flex-shrink:0}
+.fl,.auth-card,.brow,.chat-input{gap:var(--space-8)}
+.auth-card input{min-width:min(220px,100%)}
+nav{padding-inline:var(--space-16)}
+.auth-note a{margin-inline:var(--space-8)}
+@media(max-width:620px){
+  :root{--minimum-copy-size:16px}
+  .hero{padding:var(--space-48) var(--space-16) var(--space-24)}
+  .auth-card{align-items:stretch;flex-direction:column}
+  .auth-card label{white-space:normal}
+  .cards,.tabs,.brow{min-width:0}
+  .cline,.hn,.ai{flex-wrap:wrap;gap:var(--space-8)}
+  .cmp th,.cmp td{padding:var(--space-4);overflow-wrap:anywhere}
+}
+
 /* ── Agent chat & new WEB6 surfaces ── */
-.chat-wrap{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px}
+.chat-wrap{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:var(--space-16)}
 @media(max-width:860px){.chat-wrap{grid-template-columns:1fr}}
-.chat-log{background:#020810;border:1px solid var(--border);border-radius:10px;padding:14px;height:460px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
-.msg{max-width:88%;padding:10px 13px;border-radius:10px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word}
+.chat-log{background:#020810;border:1px solid var(--border);border-radius:10px;padding:var(--space-16);height:460px;overflow-y:auto;display:flex;flex-direction:column;gap:var(--space-12)}
+.msg{max-width:88%;padding:var(--space-12) var(--space-12);border-radius:10px;font-size:max(14px,var(--minimum-copy-size));line-height:1.5;white-space:pre-wrap;word-wrap:break-word}
 .msg.user{align-self:flex-end;background:rgba(253,216,53,.1);border:1px solid rgba(253,216,53,.3);color:var(--textb)}
 .msg.agent{align-self:flex-start;background:rgba(0,229,255,.07);border:1px solid rgba(0,229,255,.22);color:var(--textb)}
-.msg.sys{align-self:center;background:transparent;color:var(--text);font-family:'Share Tech Mono',monospace;font-size:11px}
+.msg.sys{align-self:center;background:transparent;color:var(--text);font-family:'Share Tech Mono',monospace;font-size:max(11px,var(--minimum-copy-size))}
 .msg.err{align-self:flex-start;background:rgba(255,82,82,.07);border:1px solid rgba(255,82,82,.25);color:var(--red)}
-.trace{margin-top:8px;display:flex;flex-wrap:wrap;gap:5px}
-.chip{font-family:'Share Tech Mono',monospace;font-size:10px;padding:2px 7px;border-radius:999px;border:1px solid rgba(0,229,255,.3);color:var(--cyan)}
+.trace{margin-top:var(--space-8);display:flex;flex-wrap:wrap;gap:var(--space-4)}
+.chip{font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));padding:var(--space-4) var(--space-8);border-radius:999px;border:1px solid rgba(0,229,255,.3);color:var(--cyan)}
 .chip.gold{border-color:rgba(253,216,53,.35);color:var(--gold)}
 .chip.green{border-color:rgba(0,230,118,.35);color:var(--green)}
 .chip.red{border-color:rgba(255,82,82,.35);color:var(--red)}
-.tool-detail{margin-top:6px;font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--text);border-left:2px solid rgba(0,229,255,.3);padding-left:8px;white-space:pre-wrap}
-.rate{margin-top:8px;display:flex;gap:6px;align-items:center;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text)}
-.rate button{background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--textb);cursor:pointer;padding:2px 8px}
-.chat-input{display:flex;gap:8px;margin-top:10px}
-.chat-input textarea{flex:1;background:rgba(0,0,0,.42);border:1px solid rgba(253,216,53,.2);border-radius:8px;padding:10px 12px;color:var(--textb);font-size:14px;min-height:46px;resize:vertical}
-.toggle{display:flex;align-items:center;gap:8px;font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--textb);margin-bottom:10px;cursor:pointer}
+.tool-detail{margin-top:var(--space-8);font-family:'Share Tech Mono',monospace;font-size:max(11px,var(--minimum-copy-size));color:var(--text);border-left:2px solid rgba(0,229,255,.3);padding-left:var(--space-8);white-space:pre-wrap}
+.rate{margin-top:var(--space-8);display:flex;gap:var(--space-8);align-items:center;font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));color:var(--text)}
+.rate button{background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--textb);cursor:pointer;}
+.chat-input{display:flex;gap:var(--space-8);margin-top:var(--space-12)}
+.chat-input textarea{flex:1;background:rgba(0,0,0,.42);border:1px solid rgba(253,216,53,.2);border-radius:8px;color:var(--textb);font-size:max(14px,var(--minimum-copy-size));min-height:46px;resize:vertical}
+.toggle{display:flex;align-items:center;gap:var(--space-8);font-family:'Share Tech Mono',monospace;font-size:max(11px,var(--minimum-copy-size));color:var(--textb);margin-bottom:var(--space-12);cursor:pointer}
 .toggle input{accent-color:var(--gold)}
-.side-note{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text);line-height:1.6}
-.cmp-scroll{overflow-x:auto}
+.side-note{font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));color:var(--text);line-height:1.6}
+.cmp-scroll{min-width:0}
 .cmp-scroll:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .cmp-scroll+p a{color:var(--cyan)}
-.cmp{width:100%;min-width:40rem;border-collapse:collapse;font-size:13px}
-.cmp th,.cmp td{border-bottom:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}
-.cmp thead th{font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:.08em;color:var(--gold)}
+.cmp{width:100%;table-layout:fixed;border-collapse:collapse;font-size:max(13px,var(--minimum-copy-size))}
+.cmp th,.cmp td{border-bottom:1px solid var(--border);padding:var(--space-8) var(--space-12);text-align:left;vertical-align:top}
+.cmp thead th{font-family:'Orbitron',sans-serif;font-size:max(11px,var(--minimum-copy-size));letter-spacing:.08em;color:var(--gold)}
 .cmp td:last-child{color:var(--textb)}
 .yes{color:var(--green)}.no{color:var(--red)}.part{color:var(--gold)}
-.list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.row-item{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--textb)}
+.list{display:flex;flex-direction:column;gap:var(--space-8);margin-top:var(--space-12)}
+.row-item{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:var(--space-12) var(--space-12);font-family:'Share Tech Mono',monospace;font-size:max(11px,var(--minimum-copy-size));color:var(--textb)}
 </style>
 </head>
 <body>
@@ -177,19 +204,20 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
   <span class="nt">Live Agent Platform Demo</span>
 </nav>
 
+<main>
 <div class="hero">
   <div class="kicker">Agent Runtime · Holonic Memory · SkillOpt · Channels · BRAID · FAHRN · OpenServ</div>
   <h1>One platform. <em>Every</em> agent capability.</h1>
-  <p>Everything a model router or a single-user agent app does — and the multi-user, metered, privacy-first platform neither has. Chat with a live WEB6 agent, link it to WhatsApp or Telegram, schedule it, and see the <em>74×</em> BRAID cost reduction, all against the real API using the <code style="font-family:'Share Tech Mono',monospace;color:var(--cyan);font-size:.9em">@oasisomniverse/web6-api</code> stack.</p>
+  <p>Everything a model router or a single-user agent app does — and the multi-user, metered, privacy-first platform neither has. Chat with a live WEB6 agent, link it to WhatsApp or Telegram, schedule it, and see the <em>74×</em> BRAID cost reduction, all against the real API using the <code style="font-family:'Share Tech Mono',monospace;color:var(--cyan);font-size:inherit">@oasisomniverse/web6-api</code> stack.</p>
 </div>
 
 <div class="auth-card" style="max-width:900px">
   <p class="sandbox-cold-start"><strong>First call after idle may take longer.</strong> WEB4 may need to wake up to sign you in, and WEB6 may need to start before it can contact a model or load your data. The progress indicator shows elapsed time.</p>
   <label>Sign in with your OASIS avatar</label>
-  <input type="text" id="auth-user" autocomplete="username" placeholder="Username or email">
-  <input type="password" id="auth-pass" autocomplete="current-password" placeholder="Password">
+  <input type="text" id="auth-user" aria-label="Username or email" autocomplete="username" placeholder="Username or email">
+  <input type="password" id="auth-pass" aria-label="Password" autocomplete="current-password" placeholder="Password">
   <button class="btn bg" id="auth-btn" onclick="signIn()">Sign in</button>
-  <input type="password" id="jwt" autocomplete="off" placeholder="…or paste a WEB4 JWT">
+  <input type="password" id="jwt" aria-label="WEB4 session token" autocomplete="off" placeholder="…or paste a WEB4 JWT">
   <div class="auth-note" id="auth-note">Your credentials go only to <code>dev.api.web4.oasisomniverse.one</code> to sign in; the returned JWT is sent only to <code>dev.api.web6.oasisomniverse.one</code>. WEB6 calls use the signed-in avatar’s allowance. No account? <a href="https://oportal.oasisomniverse.one/signup" style="color:var(--cyan)">Create one free</a>.</div>
   <div class="auth-note" id="auth-feedback" role="status"></div>
 </div>
@@ -222,19 +250,19 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
             <div class="msg sys">Ask a question to stream a reply. Select Agent with tools to use the code sandbox or memory.</div>
           </div>
           <div class="chat-input">
-            <textarea id="c-in" placeholder="Message your WEB6 agent… (Enter to send, Shift+Enter for a new line)"></textarea>
+            <textarea id="c-in" aria-label="Message your WEB6 agent" placeholder="Message your WEB6 agent… (Enter to send, Shift+Enter for a new line)"></textarea>
             <button class="btn bg" id="c-send" onclick="agentSend()">Send</button>
           </div>
-          <div class="sb hide" id="c-sb" style="margin-top:10px"><span class="dot pulse"></span><span id="c-sbt" role="status"></span></div>
+          <div class="sb hide" id="c-sb" style="margin-top:var(--space-12)"><span class="dot pulse"></span><span id="c-sbt" role="status"></span></div>
         </div>
         <div>
           <div class="fl"><label for="c-mode">Chat mode</label><select id="c-mode"><option value="stream">Streaming chat</option><option value="agent">Agent with tools</option></select></div>
           <div id="c-agent-options" hidden>
           <label class="toggle"><input type="checkbox" id="c-mem" checked> Holonic Memory (recall + auto-curate)</label>
           <label class="toggle"><input type="checkbox" id="c-code"> Code sandbox tool (metered)</label>
-          <div class="fl"><label>Agent (SkillOpt skill)</label><select id="c-agent"><option value="">— none —</option></select></div>
-          <div class="fl"><label>Task category</label><input id="c-cat" value="chat"></div>
-          <div class="fl"><label>Remote MCP server (optional)</label><input id="c-mcp" placeholder="name=https://server.example/mcp"></div>
+          <div class="fl"><label for="c-agent">Agent (SkillOpt skill)</label><select id="c-agent"><option value="">— none —</option></select></div>
+          <div class="fl"><label for="c-cat">Task category</label><input id="c-cat" value="chat"></div>
+          <div class="fl"><label for="c-mcp">Remote MCP server (optional)</label><input id="c-mcp" placeholder="name=https://server.example/mcp"></div>
           </div>
           <div class="fl"><label for="c-model">Model</label><select id="c-model"><option value="auto">auto (cost-routed)</option></select></div>
           <div class="brow"><button class="btn bc" id="c-reset" onclick="agentReset()">New conversation</button></div>
@@ -243,7 +271,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
             <div class="met"><div class="mv c" id="c-calls">0</div><div class="ml">Agent model calls</div></div>
             <div class="met"><div class="mv gr" id="c-cost">$0</div><div class="ml">Agent session cost</div></div>
           </div>
-          <p class="side-note" style="margin-top:12px">👍 / 👎 score a run for the chosen agent. If the agent had no skill for this category, the run drafted one — a 👍 makes it the agent's skill, and later SkillOpt epochs refine it.</p>
+          <p class="side-note" style="margin-top:var(--space-12)">👍 / 👎 score a run for the chosen agent. If the agent had no skill for this category, the run drafted one — a 👍 makes it the agent's skill, and later SkillOpt epochs refine it.</p>
         </div>
       </div>
     </div>
@@ -257,7 +285,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
       <div class="fl"><label>1 — Create a WEB4 delegated grant for chat replies</label>
         <div class="brow"><input id="ch-budget" type="number" step="any" value="5" style="width:110px" aria-label="Channel monthly USD budget"> <span class="side-note" style="align-self:center">USD / month</span>
         <button class="btn bg" onclick="createGrant('CHANNEL /v1/channels message','ch-grant','ch-budget','ch-sb','ch-sbt')">Create grant</button></div>
-        <input id="ch-grant" aria-label="Channel grant ID" placeholder="grant id appears here" style="margin-top:6px">
+        <input id="ch-grant" aria-label="Channel grant ID" placeholder="grant id appears here" style="margin-top:var(--space-8)">
       </div>
       <div class="fl"><label for="ch-channel">2 — Channel</label>
         <select id="ch-channel"><option>telegram</option><option>whatsapp</option><option>slack</option><option>discord</option><option>signal</option><option>email</option></select>
@@ -266,7 +294,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
         <button class="btn bc" onclick="createLinkCode()">Generate link code</button>
         <button class="btn bc" onclick="listBindings()">My linked chats</button>
       </div>
-      <div class="sb hide" id="ch-sb" style="margin-top:10px"><span class="dot pulse"></span><span id="ch-sbt" role="status"></span></div>
+      <div class="sb hide" id="ch-sb" style="margin-top:var(--space-12)"><span class="dot pulse"></span><span id="ch-sbt" role="status"></span></div>
       <div class="mrow" id="ch-code-row" style="display:none">
         <div class="met"><div class="mv g" id="ch-code">—</div><div class="ml">Send "link CODE" in the chat app</div></div>
         <div class="met"><div class="mv c" id="ch-exp">—</div><div class="ml">Expires</div></div>
@@ -280,20 +308,20 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
     <div class="card">
       <div class="ct">Scheduled Agent Runs</div>
       <div class="cs">Cron-timed agent tasks that run unattended under a WEB4 grant, exactly once across servers, delivering to a webhook or straight into a linked chat. Revoking the grant disables the schedule.</div>
-      <div class="fl"><label>Name</label><input id="s-name" value="Morning check-in"></div>
+      <div class="fl"><label for="s-name">Name</label><input id="s-name" value="Morning check-in"></div>
       <div class="fl"><label>Cron (5 fields) · time zone</label>
-        <div class="brow"><input id="s-cron" value="0 8 * * *" style="width:140px"><input id="s-tz" value="Europe/London" style="width:180px"></div></div>
-      <div class="fl"><label>Prompt</label><textarea id="s-prompt">Write me a short, warm good-morning check-in with one small suggestion for today.</textarea></div>
-      <div class="fl"><label>Grant</label>
+        <div class="brow"><input id="s-cron" aria-label="Cron expression" value="0 8 * * *" style="width:140px"><input id="s-tz" aria-label="Time zone" value="Europe/London" style="width:180px"></div></div>
+      <div class="fl"><label for="s-prompt">Prompt</label><textarea id="s-prompt">Write me a short, warm good-morning check-in with one small suggestion for today.</textarea></div>
+      <div class="fl"><label for="s-grant">Grant</label>
         <div class="brow"><input id="s-budget" type="number" step="any" value="5" style="width:110px" aria-label="Schedule monthly USD budget"> <span class="side-note">USD / month</span>
         <button class="btn bg" onclick="createGrant('SCHEDULE /v1/schedules run','s-grant','s-budget','s-sb','s-sbt')">Create schedule grant</button></div>
-        <input id="s-grant" placeholder="grant id" style="margin-top:6px"></div>
-      <div class="fl"><label>Deliver to linked chat (binding id, optional)</label><input id="s-binding" placeholder="leave empty for run history only"></div>
+        <input id="s-grant" placeholder="grant id" style="margin-top:var(--space-8)"></div>
+      <div class="fl"><label for="s-binding">Deliver to linked chat (binding id, optional)</label><input id="s-binding" placeholder="leave empty for run history only"></div>
       <div class="brow">
         <button class="btn bc" onclick="createSchedule()">Create schedule</button>
         <button class="btn bc" onclick="listSchedules()">My schedules</button>
       </div>
-      <div class="sb hide" id="s-sb" style="margin-top:10px"><span class="dot pulse"></span><span id="s-sbt"></span></div>
+      <div class="sb hide" id="s-sb" style="margin-top:var(--space-12)"><span class="dot pulse"></span><span id="s-sbt"></span></div>
       <p id="s-list-note" role="status"></p>
       <div class="list" id="s-list"></div>
     </div>
@@ -473,7 +501,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
       <div class="cs">Intelligence compounds up the fractal — Session → Agent → User → Group → City → Earth. Membrane rules control propagation.</div>
       <div class="htree" id="htree"></div>
       <div class="sb hide" id="m-sb"><span class="dot pulse"></span><span id="m-sbt" role="status"></span></div>
-      <div class="brow" style="margin-top:14px">
+      <div class="brow" style="margin-top:var(--space-16)">
         <button class="btn bg" onclick="loadEarth()">Load Earth Holon</button>
         <button class="btn bc" onclick="mkUser()">Create User Holon</button>
       </div>
@@ -486,7 +514,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
         <input type="text" id="m-hid" placeholder="paste holon UUID from tree">
       </div>
       <div class="r2">
-        <div class="fl"><label>Field Name</label><input type="text" id="m-field" value="topic"></div>
+        <div class="fl"><label for="m-field">Field Name</label><input type="text" id="m-field" value="topic"></div>
         <div class="fl"><label for="m-ret">Retention</label>
           <select id="m-ret"><option>Persistent</option><option>Session</option><option>Ephemeral</option></select>
         </div>
@@ -513,12 +541,12 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
       <div class="ct">Cost Comparison — Direct vs BRAID</div>
       <div class="cs">Based on arXiv:2512.15959. Live data from your last FAHRN solve updates automatically.</div>
       <div class="r2">
-        <div class="fl"><label>Monthly queries</label><input type="number" id="cq" value="50000" min="1"></div>
-        <div class="fl"><label>Avg tokens / query</label><input type="number" id="ctok" value="2000" min="1"></div>
+        <div class="fl"><label for="cq">Monthly queries</label><input type="number" id="cq" value="50000" min="1"></div>
+        <div class="fl"><label for="ctok">Avg tokens / query</label><input type="number" id="ctok" value="2000" min="1"></div>
       </div>
       <div class="r2">
-        <div class="fl"><label>Direct provider ($/M tokens)</label><input type="number" id="cdr" value="3.00" step="0.01"></div>
-        <div class="fl"><label>BRAID solver ($/M tokens)</label><input type="number" id="cbr" value="0.15" step="0.01"></div>
+        <div class="fl"><label for="cdr">Direct provider ($/M tokens)</label><input type="number" id="cdr" value="3.00" step="0.01"></div>
+        <div class="fl"><label for="cbr">BRAID solver ($/M tokens)</label><input type="number" id="cbr" value="0.15" step="0.01"></div>
       </div>
       <div class="brow"><button class="btn bg" onclick="calcCost()">Calculate</button></div>
 
@@ -544,8 +572,8 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
       <div class="sbanner" id="sbanner" style="display:none">
         <div class="sbig" id="s-mult">—×</div>
         <div class="slabel">performance-per-dollar improvement</div>
-        <div style="margin-top:8px;font-size:12px;color:var(--text)">
-          Monthly saving: <span id="s-mo" style="color:var(--green);font-family:'Orbitron',sans-serif;font-size:.95rem"></span>
+        <div style="margin-top:var(--space-8);font-size:max(12px,var(--minimum-copy-size));color:var(--text)">
+          Monthly saving: <span id="s-mo" style="color:var(--green);font-family:'Orbitron',sans-serif;font-size:1rem"></span>
           &nbsp;·&nbsp;Annual: <span id="s-yr" style="color:var(--green);font-family:'Orbitron',sans-serif"></span>
         </div>
       </div>
@@ -571,11 +599,11 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:13px 32px;display:fl
       <div class="ct">Using @oasisomniverse/web6-api</div>
       <div class="cs">This demo loads the npm package via esm.sh. The same code runs in Node.js or any bundler.</div>
 
-      <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--gold);margin-bottom:8px">Install</div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));color:var(--gold);margin-bottom:var(--space-8)">Install</div>
       <p>Use Node.js 24 and save each example as its own <code>.mjs</code> file. Set <code>OASIS_WEB4_JWT</code> in your environment to a dev WEB4 avatar token with the necessary WEB6 allowance. Inference uses that avatar’s allowance.</p>
       <div class="snippet" data-npm-example="install">npm install @oasisomniverse/web6-api@2.2.0</div>
 
-      <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--gold);margin-bottom:8px">AI Completion with BRAID</div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));color:var(--gold);margin-bottom:var(--space-8)">AI Completion with BRAID</div>
       <div class="snippet" data-npm-example="completion">import { Web6Client } from '@oasisomniverse/web6-api';
 
 const jwt = process.env.OASIS_WEB4_JWT;
@@ -597,7 +625,7 @@ if (isError || !result) throw new Error(message || 'WEB6 returned no completion.
 console.log(result.content);
 console.log(`$${result.estimatedCostUSD} via ${result.provider}/${result.model}`);</div>
 
-      <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--gold);margin-bottom:8px">FAHRN Multi-Agent Dispatch</div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));color:var(--gold);margin-bottom:var(--space-8)">FAHRN Multi-Agent Dispatch</div>
       <div class="snippet" data-npm-example="fahrn">import { Web6Client } from '@oasisomniverse/web6-api';
 
 const jwt = process.env.OASIS_WEB4_JWT;
@@ -618,7 +646,7 @@ console.log(result.answer);
 console.log('Agents used:', result.agentsUsed);
 console.log('BRAID graph reused:', result.braidGraphWasReused);</div>
 
-      <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--gold);margin-bottom:8px">OpenServ Provider — one SERV key, all models</div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));color:var(--gold);margin-bottom:var(--space-8)">OpenServ Provider — one SERV key, all models</div>
       <div class="snippet" data-npm-example="openserv">import { Web6Client } from '@oasisomniverse/web6-api';
 
 const jwt = process.env.OASIS_WEB4_JWT;
@@ -643,7 +671,7 @@ const { isError, message, result } = await web6.completion.complete({
 if (isError || !result) throw new Error(message || 'OpenServ returned no completion.');
 console.log(result.content);</div>
 
-      <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--gold);margin-bottom:8px">Streaming SSE</div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));color:var(--gold);margin-bottom:var(--space-8)">Streaming SSE</div>
       <div class="snippet" data-npm-example="stream">const jwt = process.env.OASIS_WEB4_JWT;
 if (!jwt) throw new Error('Set OASIS_WEB4_JWT to a dev WEB4 avatar token.');
 
@@ -684,20 +712,21 @@ process.stdout.write('\n');</div>
   </div>
 
 </div><!-- /panels -->
+</main>
 
 <style>
-  .sandbox-cold-start { margin: 1rem auto; padding: .75rem 1rem; max-width: 56rem; border: 1px solid currentColor; border-radius: .5rem; }
-  #sandbox-wait { position: fixed; right: 1rem; bottom: 1rem; z-index: 1000; max-width: min(34rem, calc(100vw - 2rem)); padding: .8rem 1rem; background: #101b2d; color: #eff6ff; border: 1px solid #8294b0; border-radius: .5rem; }
-  #sandbox-wait progress { width: 3rem; vertical-align: middle; margin-right: .45rem; }
-  #sandbox-wait-time { white-space: nowrap; margin-left: .4rem; }
-  #sandbox-retry { margin-left: .5rem; }
+  .sandbox-cold-start { margin:var(--space-16) auto; padding:var(--space-12) var(--space-16); max-width: 56rem; border: 1px solid currentColor; border-radius: .5rem; }
+  #sandbox-wait { position: fixed; right: var(--space-16); bottom: var(--space-16); z-index: 1000; max-width: min(34rem, calc(100vw - var(--space-32))); padding:var(--space-12) var(--space-16); background: #101b2d; color: #eff6ff; border: 1px solid #8294b0; border-radius: .5rem; }
+  #sandbox-wait progress { width: var(--space-48); vertical-align: middle; margin-right:var(--space-8); }
+  #sandbox-wait-time { white-space: nowrap; margin-left:var(--space-8); }
+  #sandbox-retry { margin-left:var(--space-8); }
 </style>
-<div id="sandbox-wait" hidden>
+<aside id="sandbox-wait" aria-label="Request activity" hidden>
   <progress aria-label="Request in progress"></progress>
   <span id="sandbox-wait-message" role="status"></span>
   <span id="sandbox-wait-time" aria-hidden="true"></span>
   <button id="sandbox-retry" type="button" hidden>Retry</button>
-</div>
+</aside>
 <script>
   const sandboxWait = (() => {
     const panel = document.getElementById('sandbox-wait');
@@ -1093,7 +1122,7 @@ window.listAgents = async () => {
     if (!Array.isArray(agents)) throw new Error('WEB6 returned an invalid agent registry.');
     const list = document.getElementById('alist');
     if (!agents.length) {
-      list.innerHTML = '<div style="font-size:12px;color:var(--text);padding:6px">No agents are currently registered.</div>';
+      list.innerHTML = '<div style="font-size:max(12px,var(--minimum-copy-size));color:var(--text);padding:var(--space-8)">No agents are currently registered.</div>';
     } else {
       list.innerHTML = agents.slice(0,14).map(a => `
         <div class="ai">
@@ -1101,12 +1130,12 @@ window.listAgents = async () => {
             <div class="an">${esc(a.agentName||a.id)}</div>
             <div class="am">${esc(a.model||'')}${a.taskTypes?.length?' · '+esc(a.taskTypes.join(', ')):''}</div>
           </div>
-          <div style="display:flex;align-items:center;gap:9px">
+          <div style="display:flex;align-items:center;gap:var(--space-8)">
             <span class="ak">${esc(a.tasksCompleted??0)} tasks</span>
             <span class="ap ${a.provider==='openserv'?'os':''}">${esc(a.provider||'')}</span>
           </div>
         </div>`).join('');
-      if (agents.length>14) list.innerHTML += `<div style="font-size:11px;color:var(--text);padding:4px 13px">…and ${agents.length-14} more</div>`;
+      if (agents.length>14) list.innerHTML += `<div style="font-size:max(11px,var(--minimum-copy-size));color:var(--text);padding:var(--space-4) var(--space-12)">…and ${agents.length-14} more</div>`;
     }
     sb('f-ssb','f-ssbt',`${agents.length} agents in registry`,'ok');
   } catch(e) { sb('f-ssb','f-ssbt','Error: '+e.message,'err'); throw e; }
@@ -1172,11 +1201,11 @@ const hids = {}, hstored = new Set();
 function drawTree(active) {
   document.getElementById('htree').innerHTML = LEVELS.map(h => {
     const isA = h.l === active, isS = hstored.has(h.l);
-    const idSnip = hids[h.l] ? `<span style="font-size:9px;color:var(--text);margin-left:7px">${hids[h.l].substring(0,10)}…</span>` : '';
+    const idSnip = hids[h.l] ? `<span style="font-size:max(9px,var(--minimum-copy-size));color:var(--text);margin-left:var(--space-8)">${hids[h.l].substring(0,10)}…</span>` : '';
     return `<div class="hrow">
-      <div style="width:${h.i*17}px;flex-shrink:0"></div>
+      <div style="width:calc(${h.i} * var(--space-8));flex-shrink:0"></div>
       <div class="hn${isA?' active':''}" style="border-color:${isA?h.c:'transparent'};background:rgba(${hr(h.c)},.06)">
-        <div style="display:flex;align-items:center;gap:7px">
+        <div style="display:flex;align-items:center;gap:var(--space-8)">
           <span style="width:7px;height:7px;border-radius:50%;background:${h.c};flex-shrink:0"></span>
           <span style="color:var(--textb)">${h.l}</span>${idSnip}
         </div>

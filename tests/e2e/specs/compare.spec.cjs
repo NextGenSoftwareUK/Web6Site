@@ -26,10 +26,9 @@ test('shows the sourced comparison and keeps the WEB6 column reachable', async (
   if (testInfo.project.metadata.size === 'phone') {
     const region = panel.getByRole('region', { name: 'Platform feature comparison' });
     await expect(region).toHaveAttribute('tabindex', '0');
-    expect(await region.evaluate(element => {
-      element.scrollLeft = element.scrollWidth;
-      return element.scrollLeft;
-    })).toBeGreaterThan(0);
+    expect(await region.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(
+      await region.evaluate(element => element.clientWidth),
+    );
     await expect(table.getByRole('columnheader', { name: 'WEB6' })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       await page.evaluate(() => document.documentElement.clientWidth),

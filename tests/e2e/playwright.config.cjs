@@ -16,6 +16,8 @@ const sizes = [
 
 module.exports = defineConfig({
   testDir: 'specs',
+  snapshotPathTemplate: '__screenshots__/{projectName}/{arg}{ext}',
+  updateSnapshots: 'none',
   forbidOnly: Boolean(process.env.CI),
   workers: 1,
   reporter: [['list'], ['json', { outputFile: 'test-results/results.json' }]],

@@ -6,6 +6,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",
-    "@oasisomniverse/web6-api": "2.2.0"
+    "@oasisomniverse/web6-api": "2.2.0",
+    "axe-core": "4.14.1"
   }
 }
