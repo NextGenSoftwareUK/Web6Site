@@ -1014,7 +1014,8 @@ window.braidFetch = async () => {
       sb('b-sb','b-sbt','No reasoning graph is stored for this task type. Choose a task type with a graph.','info');
       return;
     }
-    if (!graph?.id || graph.taskType !== taskType || !graph.mermaidDiagram?.trim()) {
+    if (!graph?.id || !Number.isInteger(graph.version) || graph.version < 1 ||
+        graph.taskType !== taskType || !graph.mermaidDiagram?.trim()) {
       throw new Error('WEB6 did not return a matching reasoning graph.');
     }
 
@@ -1050,6 +1051,7 @@ window.braidSolve = async () => {
   try {
     const headers = hdrs();
     if (braidGraph?.taskType !== tt) throw new Error('Fetch a reasoning graph for this task type before solving.');
+    const requiredGraph = { graphId: braidGraph.id, version: braidGraph.version, taskType: tt };
 
     sb('b-sb','b-sbt','Requesting a WEB6 completion with the BRAID graph enabled…');
     const { result } = await apiJson(`${BASE}/v1/complete`, {
@@ -1061,12 +1063,18 @@ window.braidSolve = async () => {
           { Role: 'user', Content: sampleProblems[tt] }
         ],
         UseHolonicBraid: true, UseFAHRN: false, FahrnTaskType: tt,
-        CacheTtlSeconds: 0, Routing: { Priority: 'cost' }
+        RequiredBraidGraph: requiredGraph, CacheTtlSeconds: 0, Routing: { Priority: 'cost' }
       })
     });
     if (revision !== braidViewRevision) return;
     if (typeof result?.content !== 'string' || !result.content.trim()) {
       throw new Error('WEB6 did not return an answer.');
+    }
+
+    const applied = result.appliedBraidGraph;
+    if (result.fromCache !== false || applied?.graphId !== requiredGraph.graphId ||
+        applied.version !== requiredGraph.version || applied.taskType !== requiredGraph.taskType) {
+      throw new Error('WEB6 did not confirm the selected graph. Fetch the current graph before trying again.');
     }
 
     show('b-out', result.content);
@@ -1077,10 +1085,10 @@ window.braidSolve = async () => {
       completionTokens: result.completionTokens,
       estimatedCostUsd: result.estimatedCostUSD,
       responseCache: result.fromCache,
-      requestedBraidTaskType: tt
+      appliedBraidGraph: applied
     };
     show('b-solve-metrics', JSON.stringify(receipt, null, 2));
-    sb('b-sb','b-sbt','Completion received. The endpoint does not report whether it applied the graph.','ok');
+    sb('b-sb','b-sbt', `Completion used the ${applied.taskType} graph, version ${applied.version}.`, 'ok');
   } catch (error) {
     if (revision !== braidViewRevision) return;
     sb('b-sb','b-sbt', 'Error: ' + error.message, 'err');
