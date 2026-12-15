@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:
@@ -33,9 +33,10 @@ jobs:
       - run: python check-sandbox-syntax.py
       - run: npm ci
       - run: npx --no-install playwright install --with-deps chromium
-      - run: npm test
+      - id: browser_tests
+        run: npm test
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && (steps.browser_tests.outcome == 'success' || steps.browser_tests.outcome == 'failure')
         with:
           name: web6-sandbox-browser
           path: tests/e2e/test-results/
