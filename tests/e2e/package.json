@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "test": "playwright test",
-    "test:isolated": "playwright test --config=playwright.isolated.config.cjs"
+    "test:isolated": "playwright test --config=playwright.isolated.config.cjs",
+    "test:model": "playwright test --config=playwright.model.config.cjs"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",

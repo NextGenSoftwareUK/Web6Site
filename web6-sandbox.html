@@ -625,6 +625,8 @@ const { isError, message, result } = await web6.completion.complete({
   Messages: [{ Role: 'user', Content: 'Name two benefits of off-peak database backups.' }],
   requiredBraidGraph,
   UseFAHRN: false,
+  Tools: [],
+  CacheTtlSeconds: 0,
   Routing: { Priority: 'cost', Fallback: true },
 });
 
@@ -1152,7 +1154,7 @@ window.braidSolve = async () => {
           { Role: 'user', Content: sampleProblems[tt] }
         ],
         UseHolonicBraid: true, UseFAHRN: false, FahrnTaskType: tt,
-        RequiredBraidGraph: requiredGraph, CacheTtlSeconds: 0, Routing: { Priority: 'cost' }
+        RequiredBraidGraph: requiredGraph, Tools: [], CacheTtlSeconds: 0, Routing: { Priority: 'cost' }
       })
     });
     if (revision !== braidViewRevision) return;

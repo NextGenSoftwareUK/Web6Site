@@ -17,6 +17,8 @@ test('shows standalone Node examples for the locked published SDK', async ({ pag
   const completion = panel.locator('[data-npm-example="completion"]');
   await expect(completion).toContainText('requiredBraidGraph');
   await expect(completion).toContainText('result.appliedBraidGraph');
+  await expect(completion).toContainText('Tools: []');
+  await expect(completion).toContainText('CacheTtlSeconds: 0');
 
   const names = ['completion', 'fahrn', 'openserv', 'stream'];
   const environment = { ...process.env };
