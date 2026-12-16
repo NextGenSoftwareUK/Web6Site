@@ -1,9 +1,8 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
-const { execFileSync } = require('node:child_process');
 const { test, expect } = require('../fixtures.cjs');
-const { createAvatar, observePendingAction, signIn } = require('../isolated-fixtures.cjs');
+const { createAvatar, observePendingAction, readIsolatedMongo, signIn } = require('../isolated-fixtures.cjs');
 
 async function memoryRequest(path, token, method = 'GET', body) {
   const response = await fetch('http://127.0.0.1:18081/v1/holonic-memory' + path, {
@@ -49,10 +48,9 @@ test('creates a private holon and propagates only memory permitted by its membra
     create, () => expect(stage).toHaveText('Creating the User holon…'));
   expect((await replay.json()).result.id).toBe(user.id);
 
-  const query = 'const rows=db.getSiblingDB("OASISAPI_DEV").getCollection("Holon");' +
+  const query = 'const rows=fixture.getCollection("Holon");' +
     'print(rows.countDocuments({Name:"OpenServDemoUser",CreatedByAvatarId:' + JSON.stringify(avatar.id) + '}));';
-  const copyCount = execFileSync('docker', ['exec', 'web6-track10-mongo', 'mongosh',
-    '--quiet', '--eval', query], { encoding: 'utf8' }).trim();
+  const copyCount = readIsolatedMongo(query).trim();
   expect(Number(copyCount)).toBe(1);
 
   const memoryStage = page.locator('#mw-sbt');

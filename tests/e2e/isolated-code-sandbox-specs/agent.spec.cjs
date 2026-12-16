@@ -2,7 +2,7 @@
 
 const { execFileSync } = require('node:child_process');
 const { test, expect } = require('../fixtures.cjs');
-const { createAvatar, observePendingAction, signIn } = require('../isolated-fixtures.cjs');
+const { createAvatar, observePendingAction, readIsolatedMongo, signIn } = require('../isolated-fixtures.cjs');
 
 test('executes code in the isolated Judge0 sandbox and settles provider-measured usage', async ({ page }) => {
   test.setTimeout(200000);
@@ -43,12 +43,11 @@ test('executes code in the isolated Judge0 sandbox and settles provider-measured
     Endpoint: '/v1/agent/run',
     CostSource: 'web6-contracted-unit:sandbox_ms',
   };
-  const query = 'const rows=db.getSiblingDB("OASISAPI_DEV").getCollection("subscription_usage_events").find('
+  const query = 'const rows=fixture.getCollection("subscription_usage_events").find('
     + JSON.stringify(filter) + ').toArray(); print(JSON.stringify(rows.map(row => ({'
     + 'settled: String(row.Status).toLowerCase() === "settled", units: Number(row.Units), receipt: Boolean(row.ProviderRequestId)'
     + '}))));';
-  const usage = JSON.parse(execFileSync('docker', ['exec', 'web6-track10-mongo', 'mongosh', '--quiet', '--eval', query],
-    { encoding: 'utf8', timeout: 10000 }));
+  const usage = JSON.parse(readIsolatedMongo(query));
   expect(usage).toEqual([{ settled: true, units: execution.DurationMs, receipt: true }]);
   expect(hostedAttempts).toEqual([]);
 });

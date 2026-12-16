@@ -1,9 +1,8 @@
 'use strict';
 
-const { execFileSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { test, expect, expectWaitLayout } = require('../fixtures.cjs');
-const { createAvatar, registerAgent, signIn } = require('../isolated-fixtures.cjs');
+const { createAvatar, readIsolatedMongo, registerAgent, signIn } = require('../isolated-fixtures.cjs');
 
 test('records both feedback choices and verifies the saved SkillOpt rollouts', async ({ page }) => {
   test.setTimeout(280000);
@@ -89,11 +88,10 @@ test('records both feedback choices and verifies the saved SkillOpt rollouts', a
     await expect(page.getByLabel('Request in progress')).toBeHidden();
   }
 
-  const query = 'const row=db.getSiblingDB("OASISAPI_DEV").getCollection("Holon").findOne({Name:' +
+  const query = 'const row=fixture.getCollection("Holon").findOne({Name:' +
     JSON.stringify(agentName) + '},{MetaData:1,_id:0});' +
     'print(row.MetaData["Rollouts_track10_feedback"]);';
-  const native = execFileSync('docker', ['exec', 'web6-track10-mongo', 'mongosh',
-    '--quiet', '--eval', query], { encoding: 'utf8' });
+  const native = readIsolatedMongo(query);
   const rollouts = JSON.parse(native);
   expect(rollouts.map(item => item.Score)).toEqual([0.2, 1]);
   expect(rollouts.map(item => item.Problem)).toEqual(['Say goodbye briefly.', 'Say hello briefly.']);

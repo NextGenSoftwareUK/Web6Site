@@ -1,10 +1,10 @@
 'use strict';
 
-const { execFileSync, spawnSync } = require('node:child_process');
+const { spawnSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { stripVTControlCharacters } = require('node:util');
 const { test, expect } = require('../fixtures.cjs');
-const { createAvatar, observePendingAction, registerAgent, signIn } = require('../isolated-fixtures.cjs');
+const { createAvatar, observePendingAction, readIsolatedMongo, registerAgent, signIn } = require('../isolated-fixtures.cjs');
 
 test('runs the published FAHRN npm example against WEB6', async ({ page }) => {
   test.setTimeout(200000);
@@ -34,12 +34,12 @@ test('runs the published FAHRN npm example against WEB6', async ({ page }) => {
 
 function readProviderUsage(avatar, endpoint) {
   const filter = { UserId: avatar.id, Endpoint: endpoint, MeterCategory: 'ai.tokens' };
-  const query = 'const rows=db.getSiblingDB("OASISAPI_DEV").getCollection("subscription_usage_events").find('
+  const query = 'const rows=fixture.getCollection("subscription_usage_events").find('
     + JSON.stringify(filter) + ').toArray();'
     + 'print(JSON.stringify({ calls: rows.length, settled: rows.filter(row => String(row.Status).toLowerCase()==="settled").length, '
     + 'units: rows.reduce((sum, row) => sum + Number(row.Units), 0), '
     + 'receipts: new Set(rows.map(row => row.ProviderRequestId).filter(Boolean)).size }));';
-  return JSON.parse(execFileSync('docker', ['exec', 'web6-track10-mongo', 'mongosh', '--quiet', '--eval', query], { encoding: 'utf8' }));
+  return JSON.parse(readIsolatedMongo(query));
 }
 
 async function dispatch(avatar, body) {

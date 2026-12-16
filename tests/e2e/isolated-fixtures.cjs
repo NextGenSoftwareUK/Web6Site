@@ -9,6 +9,15 @@ async function web4(route,body,token){
   assert.equal(result.status,200,route);
   return await result.json();
 }
+
+function readIsolatedMongo(script) {
+  const database = process.env.TRACK10_FIXTURE_DATABASE;
+  assert.ok(database, 'The isolated runner supplied MongoDBOASIS.DBName from Development DNA');
+  const query = 'const fixture = db.getSiblingDB(' + JSON.stringify(database) + ');' + script;
+  return execFileSync('docker', ['exec', 'web6-track10-mongo', 'mongosh', '--quiet', '--eval', query],
+    { encoding: 'utf8', timeout: 10000 });
+}
+
 async function createAvatar(){
   const mongo = JSON.parse(execFileSync('docker', ['inspect', 'web6-track10-mongo'], { encoding: 'utf8' }))[0];
   assert.equal(mongo.Config.Image, 'mongo:8.0.15', 'Expected isolated MongoDB image');
@@ -17,8 +26,8 @@ async function createAvatar(){
   const username='track10_'+randomBytes(8).toString('hex'), password='Owned!'+randomBytes(24).toString('hex');
   const avatar=await web4('/api/avatar/register',{title:'',firstName:'Owned',lastName:'Track Ten',avatarType:'Human',email:username+'@startup.invalid',username,password,confirmPassword:password,acceptTerms:true,suppressVerificationEmail:true});
   assert.ok(avatar.result?.result?.id,'WEB4 registration receipt');
-  const query='const row=db.getSiblingDB("OASISAPI_DEV").getCollection("Avatar").findOne({Username:'+JSON.stringify(username)+'},{VerificationToken:1,_id:0});if(!row?.VerificationToken)quit(2);print(JSON.stringify(row.VerificationToken));';
-  const token=JSON.parse(execFileSync('docker',['exec','web6-track10-mongo','mongosh','--quiet','--eval',query],{encoding:'utf8'}));
+  const query='const row=fixture.getCollection("Avatar").findOne({Username:'+JSON.stringify(username)+'},{VerificationToken:1,_id:0});if(!row?.VerificationToken)quit(2);print(JSON.stringify(row.VerificationToken));';
+  const token=JSON.parse(readIsolatedMongo(query));
   const verified=await web4('/api/avatar/verify-email',{token});
   assert.equal(verified.result?.result,true,'WEB4 verification receipt');
   const signed=await web4('/api/avatar/authenticate',{username,password});
@@ -118,4 +127,4 @@ async function describeHttpFailure(response) {
   }
 }
 
-module.exports = { createAvatar, describeHttpFailure, observePendingAction, registerAgent, signIn, web4 };
+module.exports = { createAvatar, describeHttpFailure, observePendingAction, readIsolatedMongo, registerAgent, signIn, web4 };
