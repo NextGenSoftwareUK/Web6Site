@@ -198,12 +198,15 @@ test('keeps debate within the provider limit through proposer, critic, and judge
 test('reports budget failure when no decomposed agent can produce a usable plan', async () => {
   const avatar = await createAvatar();
   const taskType = 'track10_decomposed_' + randomUUID();
-  const agent = await registerAgent(avatar, 'track10-decomposed-' + randomUUID(), { [taskType]: 0.99 });
+  const agents = [];
+  for (const score of [0.99, 0.98]) {
+    agents.push(await registerAgent(avatar, 'track10-decomposed-' + randomUUID(), { [taskType]: score }));
+  }
   const response = await dispatch(avatar, {
     problem: 'Plan a simple two-step calculation.',
     taskType,
     mode: 'decomposed',
-    eligibleAgentIds: [agent],
+    eligibleAgentIds: agents,
     maxTokensPerAgent: 1200,
     maxTotalTokens: 1,
   });
@@ -271,4 +274,30 @@ test('runs the browser Auto action and displays the resolved dispatch mode', asy
   await expect.poll(() => readProviderUsage(avatar, endpoint), { timeout: 20000 })
     .toEqual({ calls: 1, settled: 1, units: result.totalTokensUsed, receipts: 1 });
   expect(hostedAttempts).toEqual([]);
+});
+
+test('assigns distinct decomposed subproblems and returns both answers', async () => {
+  test.setTimeout(190000);
+  const avatar = await createAvatar();
+  const taskType = 'track10_decomposition_' + randomUUID();
+  const agents = [];
+  for (const score of [0.99, 0.98]) {
+    agents.push(await registerAgent(avatar, 'track10-decompose-' + randomUUID(), { [taskType]: score }));
+  }
+  const endpoint = '/v1/reasoning-network/dispatch';
+  const response = await dispatch(avatar, {
+    problem: 'Perform two independent tasks in order. First task: reply with only the word red. Second task: reply with only the word blue. Keep these separate.',
+    taskType, mode: 'decomposed', eligibleAgentIds: agents,
+    maxCostUsd: 0, maxTotalTokens: 12000, maxTokensPerAgent: 160,
+  });
+  const payload = await response.json();
+  const code = String(payload.message ?? '').match(/FAHRN_[A-Z_]+/)?.[0];
+  expect(response.status, code ?? 'Decomposed dispatch').toBe(200);
+  const result = payload.result;
+  expect(String(result.modeUsed).toLowerCase()).toBe('decomposed');
+  expect(result.agentPlans.map(plan => plan.agentId)).toEqual(agents);
+  expect(result.agentPlans.map(plan => plan.plan.trim().toLowerCase())).toEqual(['red', 'blue']);
+  expect(result.finalAnswer).toMatch(/Subproblem 1:[^\n]*\nred\n\nSubproblem 2:[^\n]*\nblue/i);
+  await expect.poll(() => readProviderUsage(avatar, endpoint), { timeout: 20000 })
+    .toEqual({ calls: 3, settled: 3, units: result.tokensUsedTotal, receipts: 3 });
 });
