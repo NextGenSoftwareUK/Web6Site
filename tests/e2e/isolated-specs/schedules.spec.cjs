@@ -5,7 +5,7 @@ const { createAvatar, observePendingAction, signIn, web4 } = require('../isolate
 
 const { readSchedule } = require('../schedule-fixture.cjs');
 
-test('creates a budgeted schedule and independently reads back its configuration and run history', async ({ page }) => {
+test('creates a budgeted schedule and independently reads back its configuration and run history', async ({ page, expectedNetworkFailures }) => {
   const avatar = await createAvatar();
   const hostedAttempts = await signIn(page, avatar);
   await page.getByRole('tab', { name: 'Schedules', exact: true }).click();
@@ -59,5 +59,20 @@ test('creates a budgeted schedule and independently reads back its configuration
   await readSchedule(path, avatar.jwt, 'DELETE');
   const remaining = await readSchedule('/v1/schedules', avatar.jwt);
   expect(remaining.some(schedule => schedule.id === saved.id)).toBe(false);
+
+  const tokenInput = page.getByLabel('WEB4 session token');
+  for (const path of ['/v1/schedules', '/v1/reasoning-network/agents', '/v1/models']) {
+    expectedNetworkFailures.add('http://127.0.0.1:4176/web6' + path);
+  }
+  await tokenInput.fill('invalid-session-token');
+  await tokenInput.press('Tab');
+  await observePendingAction(page, '/web6/v1/schedules', showSchedules,
+    () => expect(historyStage).toHaveText('Loading schedules…'), 401);
+  await expect(page.locator('#sandbox-wait-message')).toContainText('Sign in with your OASIS avatar again');
+  await tokenInput.fill(avatar.jwt);
+  await tokenInput.press('Tab');
+  await observePendingAction(page, '/web6/v1/schedules', showSchedules,
+    () => expect(historyStage).toHaveText('Loading schedules…'));
+  await expect(list).toContainText('No schedules yet.');
   expect(hostedAttempts).toEqual([]);
 });
