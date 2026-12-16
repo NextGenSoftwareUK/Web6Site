@@ -72,8 +72,13 @@ async function signIn(page, fixture) {
   await page.getByRole('textbox', { name: 'Username or email' }).fill(fixture.username);
   await page.getByLabel('Password', { exact: true }).fill(fixture.password);
   const signIn = page.getByRole('button', { name: 'Sign in', exact: true });
-  await observePendingAction(page, '/web4/api/avatar/authenticate', signIn, () =>
+  const receipt = await observePendingAction(page, '/web4/api/avatar/authenticate', signIn, () =>
     expect(page.locator('#auth-feedback')).toHaveText('Authenticating with development WEB4…'));
+  const authentication = await receipt.json();
+  const currentJwt = authentication.result?.result?.jwtToken;
+  assert.ok(typeof currentJwt === 'string' && currentJwt.length > 0, 'Browser WEB4 login receipt');
+  // Independent readbacks use the browser's current session, including after a new sign-in.
+  fixture.jwt = currentJwt;
   await expect(page.locator('#auth-feedback')).toContainText('Signed in as');
   return hostedAttempts;
 }
