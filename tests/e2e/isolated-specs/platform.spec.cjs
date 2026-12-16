@@ -37,7 +37,7 @@ test('signs in and checks authenticated readiness through real isolated WEB4 and
   expect(hostedAttempts).toEqual([]);
 });
 
-test('recovers from an actual isolated WEB6 outage through Retry', async ({ page, expectedNetworkFailures }) => {
+test('recovers from an actual isolated WEB6 outage and timeout through Retry', async ({ page, expectedNetworkFailures }) => {
   test.setTimeout(90000);
   // The avatar helper verifies that this run owns a disposable MongoDB fixture.
   await createAvatar();
@@ -76,5 +76,24 @@ test('recovers from an actual isolated WEB6 outage through Retry', async ({ page
   const recovered = page.waitForResponse(receipt => new URL(receipt.url()).pathname === endpoint);
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   expect((await recovered).status()).toBe(200);
+  await expect(page.locator('#p-sbt')).toContainText('Public WEB6 health check passed');
+
+  await page.evaluate(() => {
+    const nativeTimeout = AbortSignal.timeout.bind(AbortSignal);
+    // Shorten only the observation deadline. The health request still reaches real WEB6.
+    AbortSignal.timeout = duration => nativeTimeout(duration === 300000 ? 1000 : duration);
+  });
+  execFileSync('docker', ['pause', container], { timeout: 15000 });
+  try {
+    await page.getByRole('button', { name: 'Run Readiness Check' }).click();
+    await expect(page.locator('#sandbox-wait-message')).toContainText('Readiness check failed for: health');
+    const report = JSON.parse(await page.locator('#p-out').textContent());
+    expect(report.checks[0]).toMatchObject({ name: 'health', error: expect.stringMatching(/timed out/i) });
+  } finally {
+    execFileSync('docker', ['unpause', container], { timeout: 15000 });
+  }
+  const retried = page.waitForResponse(receipt => new URL(receipt.url()).pathname === endpoint && receipt.ok());
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await retried;
   await expect(page.locator('#p-sbt')).toContainText('Public WEB6 health check passed');
 });
