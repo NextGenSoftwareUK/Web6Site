@@ -41,11 +41,21 @@ test('creates and reads back a Channels grant, reports an unavailable adapter, a
   await Promise.all([retry.click(), confirmed]);
   expect((await retried).status()).toBe(400);
   await expect(stage).toContainText('Telegram requires');
-  await channel.selectOption('discord');
-  await expect(page.locator('#ch-code-row')).toBeHidden();
-
   const grantField = page.getByLabel('Channel grant ID');
   const generate = page.getByRole('button', { name: 'Generate link code', exact: true });
+  for (const [id, label] of [
+    ['whatsapp', 'WhatsApp'], ['slack', 'Slack'], ['discord', 'Discord'], ['signal', 'Signal'], ['email', 'Email'],
+  ]) {
+    await channel.selectOption(id);
+    const unavailable = await observePendingAction(page, codePath, generate,
+      () => expect(stage).toHaveText('Creating a one-time link code…'), 400);
+    expect(unavailable.request().postDataJSON()).toEqual({ channel: id, grantId });
+    expect((await unavailable.json()).isError).toBe(true);
+    await expect(stage).toContainText(label + ' requires');
+    await expect(page.locator('#ch-code-row')).toBeHidden();
+    await expect(retry).toBeVisible();
+  }
+  await channel.selectOption('discord');
   await grantField.fill(randomUUID());
   const missingGrant = await observePendingAction(page, codePath, generate,
     () => expect(stage).toHaveText('Creating a one-time link code…'), 403);
