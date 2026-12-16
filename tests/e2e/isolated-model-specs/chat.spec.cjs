@@ -30,6 +30,11 @@ test('streams a real reply, restores the controls, and starts a fresh conversati
   });
 
   await input.fill('Say hello in one short sentence.');
+  await input.press('End');
+  await input.press('Shift+Enter');
+  await expect(input).toHaveValue('Say hello in one short sentence.\n');
+  await expect(stage).toBeHidden();
+  await input.pressSequentially('Keep it brief.');
   const streamed = page.waitForResponse(response => new URL(response.url()).pathname === streamPath, { timeout: 180000 });
   try {
     await input.press('Enter');
@@ -50,7 +55,10 @@ test('streams a real reply, restores the controls, and starts a fresh conversati
     expect(response.status(), 'Streaming request returned ' + reason).toBe(200);
   }
   expect(await response.headerValue('content-type')).toContain('text/event-stream');
-  expect(response.request().postDataJSON()).toMatchObject({ Provider: 'Ollama', Model: 'llama3.2' });
+  expect(response.request().postDataJSON()).toMatchObject({
+    Provider: 'Ollama', Model: 'llama3.2',
+    Messages: [{ role: 'user', content: 'Say hello in one short sentence.\nKeep it brief.' }],
+  });
   expect(response.request().postDataJSON().Tools).toEqual([]);
   await expect(stage).toHaveText(/^Done · Ollama\/llama3\.2 · \d+ output tokens$/i, { timeout: 175000 });
   expect(await stage.evaluate(element => element.observedStages)).toContain('Receiving the streamed reply…');
