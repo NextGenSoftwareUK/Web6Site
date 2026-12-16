@@ -22,7 +22,14 @@ test('reports an expired allowance and retries after WEB4 restores the free plan
   await expect.poll(() => Date.now() > Date.parse(expiry), { timeout: 15000 }).toBe(true);
 
   const path = '/web6/v1/holonic-memory/holons';
-  expectedNetworkFailures.add('http://127.0.0.1:4176' + path);
+  const rememberExpectedDenial = request => {
+    const url = new URL(request.url());
+    if (url.origin === 'http://127.0.0.1:4176' && url.pathname === path && request.method() === 'POST') {
+      expectedNetworkFailures.add(url.href);
+      page.off('request', rememberExpectedDenial);
+    }
+  };
+  page.on('request', rememberExpectedDenial);
   const stage = page.locator('#m-sbt');
   const denied = await observePendingAction(page, path, page.getByRole('button', { name: 'Create User Holon' }),
     () => expect(stage).toHaveText('Creating the User holon…'), 402);
