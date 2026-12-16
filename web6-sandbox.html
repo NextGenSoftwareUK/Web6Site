@@ -973,6 +973,7 @@ function resetAvatarView() {
   avatarRevision++;
   document.getElementById('auth-feedback').textContent = '';
   clearBraidView();
+  clearFahrnView();
   clearChannelSession();
   clearScheduleSession();
   clearMemorySession();
@@ -1258,22 +1259,44 @@ window.listAgents = async () => {
   } catch(e) { sb('f-ssb','f-ssbt','Error: '+e.message,'err'); throw e; }
 };
 
+function clearFahrnView() {
+  const problem = document.getElementById('f-prob');
+  problem.value = problem.defaultValue;
+  for (const id of ['f-estimate', 'f-out', 'f-trace']) {
+    const result = document.getElementById(id);
+    result.textContent = '';
+    result.classList.remove('show');
+  }
+  document.getElementById('f-met').style.display = 'none';
+  for (const id of ['l-tok', 'l-cost', 'l-agents', 'l-mode', 'l-braid', 'l-prov']) {
+    document.getElementById(id).textContent = '-';
+  }
+  sbh('f-sb');
+}
+
 window.fEstimate = async () => {
+  const sessionRevision = avatarRevision;
   const mode = document.getElementById('f-mode').value.split(' ')[0];
   const taskType = document.getElementById('f-tt').value;
   document.getElementById('f-estimate').classList.remove('show');
   sb('f-sb','f-sbt','Fetching budget estimate (dry-run, no agents called)…');
   try {
     const res = await apiJson(`${BASE}/v1/fahrn/budget-estimate?taskType=${encodeURIComponent(taskType)}&mode=${mode}&agentCount=3`, { headers:hdrs() });
+    if (sessionRevision !== avatarRevision) return;
     if (!Number.isFinite(res.estimatedCostUsd) || !Number.isInteger(res.estimatedTotalTokens)) {
       throw new Error('WEB6 did not return a valid budget estimate.');
     }
     show('f-estimate', res.pricingNote || 'Projected budget for the three-agent dry-run scenario.');
-    sb('f-sb','f-sbt',`Estimate: ~${res.estimatedTotalTokens} tokens - ~$${res.estimatedCostUsd.toFixed(4)} - ${res.agentCount} agents - ${res.modeAssumed}`,'ok');
-  } catch(e) { sb('f-sb','f-sbt','Error: '+e.message,'err'); throw e; }
+    sb('f-sb','f-sbt',`Estimate: ~${res.estimatedTotalTokens} tokens - ~${res.estimatedCostUsd.toFixed(4)} - ${res.agentCount} agents - ${res.modeAssumed}`,'ok');
+  } catch (error) {
+    if (sessionRevision !== avatarRevision) return;
+    sb('f-sb','f-sbt','Error: ' + error.message,'err');
+    throw error;
+  }
 };
 
 window.fSolve = async () => {
+  const sessionRevision = avatarRevision;
   const problem = document.getElementById('f-prob').value.trim();
   const mode = document.getElementById('f-mode').value.split(' ')[0];
   const taskType = document.getElementById('f-tt').value;
@@ -1291,6 +1314,7 @@ window.fSolve = async () => {
     const maxTotalTokens = mode === 'debate' ? 12000 : 8000;
     const args = { problem, taskType, mode, maxTotalTokens, maxTokensPerAgent: 1200, maxCostUsd: 1.0, budgetExceededBehaviour: 'best_so_far' };
     const response = await apiJson(`${BASE}/v1/fahrn/solve`, { method: 'POST', headers: hdrs(), body: JSON.stringify(args) });
+    if (sessionRevision !== avatarRevision) return;
     if (!response.result) throw new Error(response.message || 'FAHRN solve returned no result.');
     const result = response.result;
     if (typeof result.answer !== 'string' || !result.answer.trim()) throw new Error('FAHRN returned no answer.');
@@ -1307,7 +1331,11 @@ window.fSolve = async () => {
     const ag = Array.isArray(result.agentsUsed) ? result.agentsUsed.join(', ') : '-';
     if (response.isWarning) sb('f-sb','f-sbt',response.message,'info');
     else sb('f-sb','f-sbt',`Done - ${result.totalTokensUsed??'?'} tokens - cost not reported - agents: ${ag}`,'ok');
-  } catch(e) { sb('f-sb','f-sbt','Error: '+e.message,'err'); throw e; }
+  } catch (error) {
+    if (sessionRevision !== avatarRevision) return;
+    sb('f-sb','f-sbt','Error: ' + error.message,'err');
+    throw error;
+  }
 };
 
 // ─── MEMORY ───

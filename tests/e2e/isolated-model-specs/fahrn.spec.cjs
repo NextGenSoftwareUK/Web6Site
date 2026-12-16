@@ -367,7 +367,7 @@ test('runs Decomposed from the browser and displays the three completed answers'
 });
 
 for (const [mode, taskType, minimumCalls] of [['parallel', 'architecture', 2], ['debate', 'reasoning', 3]]) {
-  test(`runs explicit ${mode} from the browser and displays the settled answer`, async ({ page }) => {
+  test(`runs explicit ${mode} from the browser and displays the settled answer`, async ({ page, expectedNetworkFailures }) => {
     test.setTimeout(250000);
     page.setDefaultTimeout(205000);
     const avatar = await createAvatar();
@@ -414,6 +414,27 @@ for (const [mode, taskType, minimumCalls] of [['parallel', 'architecture', 2], [
     await expect.poll(() => readProviderUsage(avatar, endpoint), { timeout: 20000 }).toEqual({
       calls: expectedCalls, settled: expectedCalls, units: result.totalTokensUsed, receipts: expectedCalls,
     });
+    if (mode === 'parallel') {
+      const token = page.getByLabel('WEB4 session token');
+      const problemInput = page.getByLabel('Problem');
+      const solve = page.getByRole('button', { name: 'Solve Now' });
+      for (const path of [endpoint, '/v1/models', '/v1/reasoning-network/agents']) {
+        expectedNetworkFailures.add('http://127.0.0.1:4176/web6' + path);
+      }
+      await token.fill('invalid-session-token');
+      await token.press('Tab');
+      await expect(problemInput).not.toHaveValue(problem);
+      await expect(page.locator('#f-out')).toBeEmpty();
+      await expect(page.locator('#f-trace')).toBeEmpty();
+      await problemInput.fill(problem);
+      await observePendingAction(page, '/web6' + endpoint, solve, async () => {
+        await expect(page.locator('#f-sbt')).toContainText('mode=parallel');
+        await token.fill('');
+        await token.press('Tab');
+      }, 401);
+      await expect(page.locator('#f-sb')).toBeHidden();
+      await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeHidden();
+    }
     expect(hostedAttempts).toEqual([]);
   });
 }
