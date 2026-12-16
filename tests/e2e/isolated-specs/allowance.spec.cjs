@@ -1,29 +1,23 @@
 'use strict';
 
+const { execFileSync } = require('node:child_process');
 const { test, expect } = require('../fixtures.cjs');
-const { createAvatar, observePendingAction, signIn, web4 } = require('../isolated-fixtures.cjs');
+const { createAvatar, observePendingAction, signIn } = require('../isolated-fixtures.cjs');
 
 test('reports an expired allowance and retries after WEB4 restores the free plan', async ({ page, expectedNetworkFailures }) => {
-  const administrator = process.env.TRACK10_WEB4_SUBSCRIPTION_ADMIN_JWT;
-  expect(Boolean(administrator), 'The isolated WEB4 subscription administrator is configured').toBe(true);
-
   const avatar = await createAvatar();
   const hostedAttempts = await signIn(page, avatar);
   await page.getByRole('tab', { name: 'Memory Hierarchy', exact: true }).click();
 
-  const grantPlan = async (expiresAtUtc, reason) => {
-    const { result } = await web4('/api/subscription/admin/plan-grant', {
-      userId: avatar.id,
-      planId: 'free',
-      reason,
-      expiresAtUtc,
-    }, administrator);
-    expect(result.userId).toBe(avatar.id);
-    expect(result.planId).toBe('free');
-    return result.currentPeriodEnd;
+  const grantPlan = (action) => {
+    const api = '/app/NextGenSoftware.OASIS.API.ONODE.WebAPI';
+    const output = execFileSync('docker', ['exec', 'web6-track10-web4', 'dotnet', 'exec',
+      '--runtimeconfig', api + '.runtimeconfig.json', '--depsfile', api + '.deps.json',
+      '/app/Track10AllowanceFixture.dll', avatar.id, action], { encoding: 'utf8', timeout: 15000 });
+    return JSON.parse(output.trim().split(/\r?\n/).at(-1)).expiresUtc;
   };
 
-  const expiry = await grantPlan(new Date(Date.now() + 8000).toISOString(), 'Track 10 expired free allowance fixture');
+  const expiry = grantPlan('expire');
   expect(Number.isFinite(Date.parse(expiry))).toBe(true);
   await expect.poll(() => Date.now() > Date.parse(expiry), { timeout: 15000 }).toBe(true);
 
@@ -39,7 +33,7 @@ test('reports an expired allowance and retries after WEB4 restores the free plan
 
   const retry = page.getByRole('button', { name: 'Retry', exact: true });
   await expect(retry).toBeVisible();
-  await grantPlan(new Date(Date.now() + 3600000).toISOString(), 'Track 10 restored free allowance fixture');
+  grantPlan('restore');
   const recovery = page.waitForResponse(response => new URL(response.url()).pathname === path);
   const confirmed = page.waitForEvent('dialog').then(dialog => dialog.accept());
   await Promise.all([retry.click(), confirmed]);
