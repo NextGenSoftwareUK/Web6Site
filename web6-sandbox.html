@@ -976,6 +976,7 @@ function resetAvatarView() {
   clearChannelSession();
   clearScheduleSession();
   clearMemorySession();
+  clearPlatformView();
   clearChatChoices();
   window.agentReset();
   sandboxWait.clearFailure();
@@ -1024,9 +1025,19 @@ window.sw = (name, btn) => {
 };
 
 // ─── PLATFORM READINESS ───
-window.loadPlatformOverview = async () => {
+function clearPlatformView() {
   const metrics = document.getElementById('p-met');
+  metrics.querySelectorAll('.mv').forEach(element => { element.textContent = '—'; });
+  metrics.style.display = 'none';
   const statuses = document.getElementById('p-out');
+  statuses.classList.remove('show');
+  statuses.textContent = '';
+  sbh('p-sb');
+}
+
+window.loadPlatformOverview = async () => {
+  const sessionRevision = avatarRevision;
+  const metrics = document.getElementById('p-met');
   const health = {
     path: '/v1/health', metric: 'pm-version',
     value: data => data.status === 'ok' && typeof data.version === 'string' && data.version.trim() ? data.version : null
@@ -1044,9 +1055,7 @@ window.loadPlatformOverview = async () => {
     });
   }
 
-  metrics.querySelectorAll('.mv').forEach(element => { element.textContent = '—'; });
-  metrics.style.display = 'none';
-  statuses.classList.remove('show');
+  clearPlatformView();
   sb('p-sb','p-sbt','Checking WEB6 availability…');
 
   const entries = Object.entries(checks);
@@ -1062,17 +1071,20 @@ window.loadPlatformOverview = async () => {
       if (!valid) {
         throw new Error(`Invalid response from ${check.path}.`);
       }
-      metric.textContent = value;
+      if (sessionRevision === avatarRevision) metric.textContent = value;
       return { name, path: check.path, value };
     } catch (error) {
-      metric.textContent = 'Error';
+      if (sessionRevision === avatarRevision) metric.textContent = 'Error';
       return { name, path: check.path, error: error.message };
     } finally {
       completed++;
-      if (completed < entries.length) sb('p-sb','p-sbt',`Checked ${completed} of ${entries.length} WEB6 endpoints…`);
+      if (sessionRevision === avatarRevision && completed < entries.length) {
+        sb('p-sb','p-sbt',`Checked ${completed} of ${entries.length} WEB6 endpoints…`);
+      }
     }
   }));
 
+  if (sessionRevision !== avatarRevision) return;
   metrics.style.display = '';
   const failures = results.filter(result => result.error);
   show('p-out', JSON.stringify({ scope: signedIn ? 'signed-in' : 'public', checks: results }, null, 2));

@@ -34,6 +34,23 @@ test('signs in and checks authenticated readiness through real isolated WEB4 and
   const catalogue = await choices[1].json();
   expect(catalogue.models.length).toBeGreaterThan(0);
   await expect(page.locator('#c-model option')).toHaveCount(catalogue.models.length + 1);
+  const diagnostics = page.locator('#p-out');
+  await expect(diagnostics).toBeEmpty();
+  await observePendingAction(page, '/web6/v1/usage', readiness, async () => {
+    await expect(page.locator('#p-sbt')).toHaveText(/^Checked [1-5] of 6 WEB6 endpoints…$/);
+    await tokenInput.fill('');
+    await tokenInput.press('Tab');
+  });
+  await expect(page.locator('#p-met')).toBeHidden();
+  await expect(page.locator('#pm-usage')).toHaveText('—');
+  await expect(diagnostics).toBeEmpty();
+
+  await observePendingAction(page, '/web6/v1/health', readiness,
+    () => expect(page.locator('#p-sbt')).toHaveText('Checking WEB6 availability…'));
+  await expect(page.locator('#p-sbt')).toContainText('Public WEB6 health check passed.');
+  const publicReport = JSON.parse(await diagnostics.textContent());
+  expect(publicReport.scope).toBe('public');
+  expect(publicReport.checks.map(check => check.name)).toEqual(['health']);
   expect(hostedAttempts).toEqual([]);
 });
 
