@@ -956,7 +956,7 @@ window.signIn = async () => {
     window.loadChatChoices?.();
   } catch (error) {
     if (sessionRevision !== avatarRevision) return;
-    note.textContent = 'Sign-in failed: ' + error.message;
+    note.textContent = 'Sign-in failed: ' + error.message + ' Re-enter your password before retrying.';
     throw error;
   } finally {
     pass.value = '';
