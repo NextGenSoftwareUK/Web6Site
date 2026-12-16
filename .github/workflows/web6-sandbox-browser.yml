@@ -55,11 +55,11 @@ jobs:
         env:
           DIAGNOSTICS_URL: ${{ steps.browser_diagnostics.outputs.artifact-url }}
         run: |
-          if [ -f tests/e2e/gallery/index.html ]; then
+          if [ -f gallery/index.html ]; then
             echo "[WEB6 review gallery](https://github.com/${{ github.repository }}/blob/${{ github.sha }}/tests/e2e/gallery/index.html)" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "The WEB6 review gallery has no approved baseline set yet." >> "$GITHUB_STEP_SUMMARY"
-            if [ -f tests/e2e/test-results/visual-review.html ] && [ -n "$DIAGNOSTICS_URL" ]; then
+            if [ -f test-results/visual-review.html ] && [ -n "$DIAGNOSTICS_URL" ]; then
               echo "[Screenshot candidates and browser diagnostics]($DIAGNOSTICS_URL). Extract the archive and open visual-review.html." >> "$GITHUB_STEP_SUMMARY"
             fi
           fi
