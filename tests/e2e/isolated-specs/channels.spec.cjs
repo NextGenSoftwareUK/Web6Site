@@ -1,5 +1,6 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
 const { test, expect } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, signIn, web4 } = require('../isolated-fixtures.cjs');
 
@@ -41,6 +42,23 @@ test('creates and reads back a Channels grant, reports an unavailable adapter, a
   expect((await retried).status()).toBe(400);
   await expect(stage).toContainText('Telegram requires');
   await channel.selectOption('discord');
+  await expect(page.locator('#ch-code-row')).toBeHidden();
+
+  const grantField = page.getByLabel('Channel grant ID');
+  const generate = page.getByRole('button', { name: 'Generate link code', exact: true });
+  await grantField.fill(randomUUID());
+  const missingGrant = await observePendingAction(page, codePath, generate,
+    () => expect(stage).toHaveText('Creating a one-time link code…'), 403);
+  expect((await missingGrant.json()).errorCode).toBe('GRANT_NOT_FOUND');
+  await expect(stage).toContainText('The channel grant was not found for this avatar.');
+
+  const revokedGrant = await web4('/api/subscription/usage/grants/' + grantId + '/revoke', {}, avatar.jwt);
+  expect(revokedGrant.revokedAtUtc ?? revokedGrant.result?.revokedAtUtc).toBeTruthy();
+  await grantField.fill(grantId);
+  const denied = await observePendingAction(page, codePath, generate,
+    () => expect(stage).toHaveText('Creating a one-time link code…'), 403);
+  expect((await denied.json()).errorCode).toBe('GRANT_REVOKED');
+  await expect(stage).toContainText('The channel grant was revoked.');
   await expect(page.locator('#ch-code-row')).toBeHidden();
 
   await observePendingAction(page, '/web6/v1/channels/bindings',
