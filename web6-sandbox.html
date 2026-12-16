@@ -976,6 +976,7 @@ function resetAvatarView() {
   clearChannelSession();
   clearScheduleSession();
   clearMemorySession();
+  clearChatChoices();
   window.agentReset();
   sandboxWait.clearFailure();
 }
@@ -1785,14 +1786,20 @@ document.getElementById('c-in').addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); agentSend(); }
 });
 
+function clearChatChoices() {
+  document.getElementById('c-agent').length = 1;
+  document.getElementById('c-model').length = 1;
+}
+
 window.loadChatChoices = async function loadChatChoices() {
-  if (!document.getElementById('jwt').value.trim()) return;
+  if (!currentBearer()) return;
+  const sessionRevision = avatarRevision;
+  const headers = hdrs();
   let failure;
-  const agentSelect = document.getElementById('c-agent');
-  const modelSelect = document.getElementById('c-model');
-  agentSelect.length = 1; modelSelect.length = 1;
+  clearChatChoices();
   try {
-    const agents = await apiJson(`${BASE}/v1/reasoning-network/agents`, { headers: hdrs() });
+    const agents = await apiJson(`${BASE}/v1/reasoning-network/agents`, { headers });
+    if (sessionRevision !== avatarRevision) return;
     const select = document.getElementById('c-agent');
     (agents.result || []).forEach(a => {
       const o = document.createElement('option');
@@ -1801,8 +1808,10 @@ window.loadChatChoices = async function loadChatChoices() {
       if (o.value) select.appendChild(o);
     });
   } catch (e) { failure = e; }
+  if (sessionRevision !== avatarRevision) return;
   try {
-    const models = await apiJson(`${BASE}/v1/models`, { headers: hdrs() });
+    const models = await apiJson(`${BASE}/v1/models`, { headers });
+    if (sessionRevision !== avatarRevision) return;
     const select = document.getElementById('c-model');
     (models.models || models.result || []).forEach(m => {
       const o = document.createElement('option');
@@ -1813,7 +1822,7 @@ window.loadChatChoices = async function loadChatChoices() {
       select.appendChild(o);
     });
   } catch (e) { failure = e; }
-  if (failure) throw failure;
+  if (sessionRevision === avatarRevision && failure) throw failure;
 };
 
 // ─── GRANTS, CHANNELS, SCHEDULES ───

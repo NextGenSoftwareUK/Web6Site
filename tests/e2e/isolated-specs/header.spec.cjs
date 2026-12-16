@@ -42,4 +42,49 @@ test('shows login progress and retries a genuine WEB4 outage', async ({ page, ex
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   expect((await retry).status()).toBe(200);
   await expect(feedback).toContainText('Signed in as');
+
+  const token = page.getByLabel('WEB4 session token');
+  const validToken = await token.inputValue();
+  const options = page.locator('#c-model option');
+  await expect.poll(() => options.count()).toBeGreaterThan(1);
+
+  const agentsPath = '/web6/v1/reasoning-network/agents';
+  const modelsPath = '/web6/v1/models';
+  const staleBearer = 'Bearer invalid-session-token';
+  const agentsRoute = url => url.pathname === agentsPath;
+  expectedNetworkFailures.add('http://127.0.0.1:4176' + agentsPath);
+  let release;
+  let reached;
+  const held = new Promise(resolve => { release = resolve; });
+  const requested = new Promise(resolve => { reached = resolve; });
+  await page.route(agentsRoute, async route => {
+    if (route.request().headers().authorization === staleBearer) {
+      reached();
+      await held;
+    }
+    await route.fallback();
+  });
+  try {
+    await token.fill('invalid-session-token');
+    await expect(options).toHaveCount(1);
+    await token.press('Tab');
+    await requested;
+    const stale = page.waitForResponse(response => new URL(response.url()).pathname === agentsPath
+      && response.request().headers().authorization === staleBearer);
+    const recovered = page.waitForResponse(response => new URL(response.url()).pathname === modelsPath
+      && response.status() === 200);
+    await token.fill(validToken);
+    await token.press('Tab');
+    const catalogue = await (await recovered).json();
+    const count = (catalogue.models ?? catalogue.result).length + 1;
+    await expect(options).toHaveCount(count);
+    release();
+    expect((await stale).status()).toBe(401);
+    await expect(page.getByLabel('Request in progress')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeHidden();
+    await expect(options).toHaveCount(count);
+  } finally {
+    release();
+    await page.unroute(agentsRoute);
+  }
 });
