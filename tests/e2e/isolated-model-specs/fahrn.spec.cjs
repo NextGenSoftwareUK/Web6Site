@@ -301,3 +301,40 @@ test('assigns distinct decomposed subproblems and returns both answers', async (
   await expect.poll(() => readProviderUsage(avatar, endpoint), { timeout: 20000 })
     .toEqual({ calls: 3, settled: 3, units: result.tokensUsedTotal, receipts: 3 });
 });
+
+test('runs Decomposed from the browser and displays the three completed answers', async ({ page }) => {
+  test.setTimeout(220000);
+  page.setDefaultTimeout(180000);
+  const avatar = await createAvatar();
+  const taskType = 'writing';
+  for (const score of [0.99, 0.98, 0.97]) {
+    await registerAgent(avatar, 'track10-decomposed-browser-' + randomUUID(), { [taskType]: score });
+  }
+  const hostedAttempts = await signIn(page, avatar);
+  await page.getByRole('tab', { name: 'FAHRN + OpenServ' }).click();
+  await page.getByLabel('Dispatch Mode').selectOption('decomposed');
+  await page.locator('#panel-fahrn').getByLabel('Task Type').selectOption(taskType);
+  const problem = 'Perform three independent tasks in order. First task: reply with only the word red. Second task: reply with only the word blue. Third task: reply with only the word green. Keep these separate.';
+  await page.getByLabel('Problem').fill(problem);
+
+  const endpoint = '/v1/fahrn/solve';
+  const response = await observePendingAction(
+    page, '/web6' + endpoint, page.getByRole('button', { name: 'Solve Now' }),
+    () => expect(page.locator('#f-sbt')).toContainText('mode=decomposed'));
+  expect(response.request().postDataJSON()).toMatchObject({ mode: 'decomposed', taskType, problem });
+  const { result, isWarning } = await response.json();
+  expect(isWarning).not.toBe(true);
+  expect(String(result.modeUsed).toLowerCase()).toBe('decomposed');
+  expect(new Set(result.agentsUsed).size).toBe(3);
+  const sections = result.answer.split(/\n\n/);
+  expect(sections.map(section => section.split('\n').at(-1).trim().toLowerCase())).toEqual(['red', 'blue', 'green']);
+  await expect(page.locator('#fm-mode')).toHaveText(/^decomposed$/i);
+  await expect(page.locator('#fm-agents')).toHaveText('3');
+  await expect(page.locator('#fm-tok')).toHaveText(String(result.totalTokensUsed));
+  await expect(page.locator('#f-out')).toHaveText(result.answer);
+  for (const agent of result.agentsUsed) await expect(page.locator('#f-trace')).toContainText(agent);
+  await expect(page.locator('#f-sbt')).toContainText('Done - ' + result.totalTokensUsed + ' tokens');
+  await expect.poll(() => readProviderUsage(avatar, endpoint), { timeout: 20000 })
+    .toEqual({ calls: 4, settled: 4, units: result.totalTokensUsed, receipts: 4 });
+  expect(hostedAttempts).toEqual([]);
+});
