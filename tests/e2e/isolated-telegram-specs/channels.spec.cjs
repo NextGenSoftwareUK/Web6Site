@@ -71,11 +71,12 @@ test('links a chat through the real Telegram test server and displays the bindin
     expect(link.code).toMatch(/^[A-Z0-9]{8}$/);
     expect(link.channel).toBe('telegram');
     expect(Date.parse(link.expiresUtc)).toBeGreaterThan(Date.now());
-    await expect(page.locator('#ch-code')).toHaveText(link.code);
+    const commandText = page.locator('#ch-code');
+    await expect(commandText).toHaveText('link ' + link.code);
+    command = await commandText.textContent();
 
     const previous = await botApi('getUpdates', { allowed_updates: ['message'] });
     let offset = previous.length ? previous.at(-1).update_id + 1 : 0;
-    command = 'link ' + link.code;
     sent = testUser({ action: 'send', message: command });
     let update;
     await expect.poll(async () => {

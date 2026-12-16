@@ -298,7 +298,7 @@ nav{padding-inline:var(--space-16)}
       </div>
       <div class="sb hide" id="ch-sb" style="margin-top:var(--space-12)"><span class="dot pulse"></span><span id="ch-sbt" role="status"></span></div>
       <div class="mrow" id="ch-code-row" style="display:none">
-        <div class="met"><div class="mv g" id="ch-code">—</div><div class="ml">Send "link CODE" in the chat app</div></div>
+        <div class="met"><div class="mv g" id="ch-code">—</div><div class="ml">Send this message in your chat app</div></div>
         <div class="met"><div class="mv c" id="ch-exp">—</div><div class="ml">Expires</div></div>
       </div>
       <div class="list" id="ch-list"></div>
@@ -1882,10 +1882,10 @@ window.createLinkCode = async () => {
     });
     if (revision !== channelRevision) return;
     const expiry = new Date(result?.expiresUtc);
-    if (typeof result?.code !== 'string' || !result.code || result.channel !== channel || !(expiry > new Date())) {
+    if (typeof result?.code !== 'string' || !/^[A-Z0-9]{8}$/.test(result.code) || result.channel !== channel || !(expiry > new Date())) {
       throw new Error('WEB6 did not return a usable link code for the selected channel.');
     }
-    document.getElementById('ch-code').textContent = result.code;
+    document.getElementById('ch-code').textContent = 'link ' + result.code;
     document.getElementById('ch-exp').textContent = expiry.toLocaleString();
     document.getElementById('ch-code-row').style.display = '';
     sb('ch-sb','ch-sbt', `Send the link command in ${channel} before the displayed expiration.`, 'ok');
