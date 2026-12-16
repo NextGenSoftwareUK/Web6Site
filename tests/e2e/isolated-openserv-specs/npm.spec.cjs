@@ -1,6 +1,6 @@
 'use strict';
 
-const { spawnSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const { stripVTControlCharacters } = require('node:util');
 const { test, expect } = require('../fixtures.cjs');
 const { createAvatar, grantIsolatedPlan, readIsolatedMongo, web4 } = require('../isolated-fixtures.cjs');
@@ -22,12 +22,21 @@ test('executes the complete published OpenServ npm example and verifies its sett
   const isolated = example.replace('https://dev.api.web6.oasisomniverse.one', 'http://127.0.0.1:18081');
   expect(isolated).not.toContain('https://dev.api.web6.oasisomniverse.one');
   expect(isolated).toContain('web6.completion.complete');
-  const execution = spawnSync(process.execPath, ['--input-type=module', '-'], {
-    input: isolated,
-    env: { ...process.env, OASIS_WEB4_JWT: avatar.jwt },
-    encoding: 'utf8',
-    timeout: 120000,
-  });
+  const network = process.env.TRACK10_OPENSERV_EGRESS_NETWORK;
+  expect(network).toBe('web6-track10-openserv-egress');
+  const docker = args => execFileSync('docker', args, { encoding: 'utf8', timeout: 15000 });
+  docker(['network', 'connect', network, 'web6-track10-mongo']);
+  let execution;
+  try {
+    execution = spawnSync(process.execPath, ['--input-type=module', '-'], {
+      input: isolated,
+      env: { ...process.env, OASIS_WEB4_JWT: avatar.jwt },
+      encoding: 'utf8',
+      timeout: 120000,
+    });
+  } finally {
+    docker(['network', 'disconnect', network, 'web6-track10-mongo']);
+  }
   expect(execution.error?.code).toBeUndefined();
   expect(execution.status, 'The complete published OpenServ snippet exits successfully').toBe(0);
   const answer = stripVTControlCharacters(execution.stdout).trim().split(/\r?\n/).at(-1);
