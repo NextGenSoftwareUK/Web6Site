@@ -1780,7 +1780,7 @@ window.loadChatChoices = async function loadChatChoices() {
   try {
     const models = await apiJson(`${BASE}/v1/models`, { headers: hdrs() });
     const select = document.getElementById('c-model');
-    (models.models || models.result || []).slice(0, 60).forEach(m => {
+    (models.models || models.result || []).forEach(m => {
       const o = document.createElement('option');
       o.value = m.id; o.textContent = `${m.id} (${m.provider ?? m.providerName ?? ''})`;
       select.appendChild(o);
