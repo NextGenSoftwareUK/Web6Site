@@ -5,6 +5,16 @@ const { randomUUID } = require('node:crypto');
 const { test, expect } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, registerAgent, signIn } = require('../isolated-fixtures.cjs');
 
+function readProviderUsage(avatar, endpoint) {
+  const filter = { UserId: avatar.id, Endpoint: endpoint, MeterCategory: 'ai.tokens' };
+  const query = 'const rows=db.getSiblingDB("OASISAPI_DEV").getCollection("subscription_usage_events").find('
+    + JSON.stringify(filter) + ').toArray();'
+    + 'print(JSON.stringify({ calls: rows.length, settled: rows.filter(row => String(row.Status).toLowerCase()==="settled").length, '
+    + 'units: rows.reduce((sum, row) => sum + Number(row.Units), 0), '
+    + 'receipts: new Set(rows.map(row => row.ProviderRequestId).filter(Boolean)).size }));';
+  return JSON.parse(execFileSync('docker', ['exec', 'web6-track10-mongo', 'mongosh', '--quiet', '--eval', query], { encoding: 'utf8' }));
+}
+
 test('reads the OpenServ catalogue and agent registry and estimates FAHRN cost', async ({ page }) => {
   const avatar = await createAvatar();
   const agentName = 'track10-fahrn-' + randomUUID();
@@ -75,13 +85,74 @@ test('solves a serial FAHRN task and settles the actual provider tokens', async 
   await expect(page.locator('#f-out')).toHaveText(result.answer);
   await expect(page.locator('#f-trace')).toContainText(result.agentsUsed[0]);
 
-  await expect.poll(() => {
-    const filter = { UserId: avatar.id, Endpoint: '/v1/fahrn/solve', MeterCategory: 'ai.tokens' };
-    const query = 'const rows=db.getSiblingDB("OASISAPI_DEV").getCollection("subscription_usage_events").find('
-      + JSON.stringify(filter) + ').toArray();'
-      + 'print(JSON.stringify(rows.map(row => ({ status: String(row.Status).toLowerCase(), '
-      + 'units: Number(row.Units), hasReceipt: Boolean(row.ProviderRequestId) }))));';
-    return JSON.parse(execFileSync('docker', ['exec', 'web6-track10-mongo', 'mongosh', '--quiet', '--eval', query], { encoding: 'utf8' }));
-  }, { timeout: 20000 }).toEqual([{ status: 'settled', units: result.totalTokensUsed, hasReceipt: true }]);
+  await expect.poll(() => readProviderUsage(avatar, '/v1/fahrn/solve'), { timeout: 20000 })
+    .toEqual({ calls: 1, settled: 1, units: result.totalTokensUsed, receipts: 1 });
   expect(hostedAttempts).toEqual([]);
+});
+
+test('rejects an impossible FAHRN token budget before any provider usage', async () => {
+  const avatar = await createAvatar();
+  const taskType = 'mathematics';
+  await registerAgent(avatar, 'track10-budget-' + randomUUID(), { [taskType]: 0.99 });
+  const response = await fetch('http://127.0.0.1:18081/v1/fahrn/solve', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + avatar.jwt,
+      'Idempotency-Key': randomUUID(),
+    },
+    body: JSON.stringify({
+      problem: 'What is 18 plus 7?',
+      taskType,
+      mode: 'serial',
+      maxTotalTokens: 1,
+      maxTokensPerAgent: 1200,
+      injectAvatarContext: false,
+    }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(15000),
+  });
+  expect(response.status).toBe(400);
+  const rejection = await response.json();
+  expect(rejection.message).toContain('FAHRN_BUDGET_EXCEEDED');
+  expect(readProviderUsage(avatar, '/v1/fahrn/solve')).toEqual({ calls: 0, settled: 0, units: 0, receipts: 0 });
+});
+
+test('shares the real dispatch budget across parallel agents and records both receipts', async () => {
+  test.setTimeout(190000);
+  const avatar = await createAvatar();
+  const taskType = 'track10_budget_' + randomUUID();
+  const agents = [];
+  for (const score of [0.99, 0.98]) {
+    agents.push(await registerAgent(avatar, 'track10-parallel-' + randomUUID(), { [taskType]: score }));
+  }
+  const response = await fetch('http://127.0.0.1:18081/v1/reasoning-network/dispatch', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + avatar.jwt,
+      'Idempotency-Key': randomUUID(),
+    },
+    body: JSON.stringify({
+      problem: 'Plan a simple two-step calculation: add 18 plus 7, then state the result.',
+      taskType,
+      mode: 'parallel',
+      eligibleAgentIds: agents,
+      maxTokensPerAgent: 1200,
+      maxTotalTokens: 8000,
+      maxCostUsd: 0,
+    }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(150000),
+  });
+  expect(response.status).toBe(200);
+  const { result } = await response.json();
+  expect(String(result.modeUsed).toLowerCase()).toBe('parallel');
+  expect(result.agentPlans.map(plan => plan.agentId).sort()).toEqual(agents.sort());
+  expect(result.agentPlans.every(plan => plan.tokensUsed > 0)).toBe(true);
+  expect(result.finalMermaidPlan.trim()).not.toBe('');
+  expect(result.costUsdTotal).toBe(0);
+  expect(result.tokensUsedTotal).toBeLessThanOrEqual(8000);
+  await expect.poll(() => readProviderUsage(avatar, '/v1/reasoning-network/dispatch'), { timeout: 20000 })
+    .toEqual({ calls: 2, settled: 2, units: result.tokensUsedTotal, receipts: 2 });
 });
