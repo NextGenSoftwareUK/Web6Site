@@ -1,0 +1,54 @@
+'use strict';
+
+const { execFileSync } = require('node:child_process');
+const { test, expect } = require('../fixtures.cjs');
+const { createAvatar, observePendingAction, signIn } = require('../isolated-fixtures.cjs');
+
+test('executes code in the isolated Judge0 sandbox and settles provider-measured usage', async ({ page }) => {
+  test.setTimeout(200000);
+  const sandboxUrl = execFileSync('docker', ['exec', 'web6-track10-web6', 'printenv', 'JUDGE0_BASE_URL'],
+    { encoding: 'utf8', timeout: 10000 }).trim();
+  expect(/^http:\/\/judge0(?::\d+)?\/?$/.test(sandboxUrl), 'The WEB6 fixture targets the isolated Judge0 service').toBe(true);
+
+  const avatar = await createAvatar();
+  const hostedAttempts = await signIn(page, avatar);
+  await page.getByRole('tab', { name: 'Agent Chat', exact: true }).click();
+  await page.getByLabel('Chat mode').selectOption('agent');
+  await page.getByLabel('Model', { exact: true }).selectOption({ label: 'llama3.2 (Ollama)' });
+  await page.getByRole('checkbox', { name: /Holonic Memory/ }).uncheck();
+  await page.getByRole('checkbox', { name: /Code sandbox tool/ }).check();
+
+  await page.getByRole('textbox', { name: 'Message your WEB6 agent' }).fill(
+    'Call oasis_agent_code_execute now, using the python language and exactly this code: print(1000 + 729). Then report the actual stdout.');
+  page.setDefaultTimeout(180000);
+  const receipt = await observePendingAction(page, '/web6/v1/agent/run', page.getByRole('button', { name: 'Send', exact: true }),
+    () => expect(page.locator('#c-sbt')).toContainText('Agent is working'));
+  expect(receipt.request().postDataJSON().allowCodeExecution).toBe(true);
+  const { result, isError } = await receipt.json();
+  expect(isError).toBe(false);
+  expect(result.status).toBe('completed');
+  expect(result.codeExecutions).toBe(1);
+  const tool = result.steps.flatMap(step => step.toolCalls ?? []).find(call => call.name === 'oasis_agent_code_execute' && !call.isError);
+  expect(tool?.executedBy).toBe('server');
+  const execution = JSON.parse(tool.result);
+  expect(execution.ExitCode).toBe(0);
+  expect(execution.Stdout.trim()).toBe('1729');
+  expect(execution.DurationMs).toBeGreaterThan(0);
+  await expect(page.locator('#c-log .tool-detail')).toContainText('oasis_agent_code_execute');
+  await expect(page.locator('#c-log .trace')).toContainText('1 sandbox run');
+  await expect(page.locator('#c-turns')).toHaveText('1');
+
+  const filter = {
+    UserId: avatar.id,
+    Endpoint: '/v1/agent/run',
+    CostSource: 'web6-contracted-unit:sandbox_ms',
+  };
+  const query = 'const rows=db.getSiblingDB("OASISAPI_DEV").getCollection("subscription_usage_events").find('
+    + JSON.stringify(filter) + ').toArray(); print(JSON.stringify(rows.map(row => ({'
+    + 'settled: String(row.Status).toLowerCase() === "settled", units: Number(row.Units), receipt: Boolean(row.ProviderRequestId)'
+    + '}))));';
+  const usage = JSON.parse(execFileSync('docker', ['exec', 'web6-track10-mongo', 'mongosh', '--quiet', '--eval', query],
+    { encoding: 'utf8', timeout: 10000 }));
+  expect(usage).toEqual([{ settled: true, units: execution.DurationMs, receipt: true }]);
+  expect(hostedAttempts).toEqual([]);
+});
