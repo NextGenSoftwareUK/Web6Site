@@ -406,7 +406,7 @@ for (const [mode, taskType, minimumCalls] of [['parallel', 'architecture', 2], [
     if (mode === 'parallel') expect(result).toMatchObject({ braidGraphId: existingGraphId, braidGraphWasReused: true });
     await expect(page.locator('#f-out')).toHaveText(result.answer);
     await expect(page.locator('#fm-mode')).toHaveText(new RegExp('^' + mode + '$', 'i'));
-    // Parallel uses the active registry when the browser does not send eligible agent IDs.
+    // Parallel reports the registry agents that actually produced output or used tokens.
     const expectedCalls = mode === 'parallel' ? result.agentsUsed.length : minimumCalls;
     expect(expectedCalls).toBeGreaterThanOrEqual(minimumCalls);
     await expect(page.locator('#fm-agents')).toHaveText(String(result.agentsUsed.length));
