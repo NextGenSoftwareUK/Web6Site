@@ -1,8 +1,36 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { test, expect } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, readIsolatedMongo, signIn } = require('../isolated-fixtures.cjs');
+
+async function publishJudge0Rate(token) {
+  const key = process.env.TRACK10_WEB6_ADMIN_KEY;
+  expect(Boolean(key), 'The disposable WEB6 catalogue key is configured').toBe(true);
+  const url = 'http://127.0.0.1:18081/v1/admin/config/catalogue';
+  const headers = { Authorization: 'Bearer ' + token, 'X-Web6-Admin-Key': key };
+  const current = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(10000) });
+  expect(current.status).toBe(200);
+  const catalogue = await current.json();
+  const rates = catalogue.unitPrices ?? [];
+  const independentRate = { provider: 'Judge0', model: 'sandbox', unit: 'sandbox_ms', usdPerUnit: 0, maxUnitsPerCall: 30000 };
+  const existing = rates.find(rate => rate.provider.toLowerCase() === 'judge0' && rate.model === 'sandbox' && rate.unit === 'sandbox_ms');
+  if (existing) {
+    expect(existing).toMatchObject(independentRate);
+    return;
+  }
+
+  catalogue.unitPrices = [...rates, independentRate];
+  catalogue.version = 'track10-judge0-' + randomUUID();
+  const published = await fetch(url + '/publish', {
+    method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ catalogue, reason: 'Price the dedicated nonpayment Track 10 Judge0 sandbox at zero' }),
+    redirect: 'error', signal: AbortSignal.timeout(15000),
+  });
+  expect(published.status).toBe(200);
+  expect((await published.json()).activeVersion).toBe(catalogue.version);
+}
 
 test('executes code in the isolated Judge0 sandbox and settles provider-measured usage', async ({ page }) => {
   test.setTimeout(200000);
@@ -17,6 +45,7 @@ test('executes code in the isolated Judge0 sandbox and settles provider-measured
   }
 
   const avatar = await createAvatar();
+  await publishJudge0Rate(avatar.jwt);
   const hostedAttempts = await signIn(page, avatar);
   await page.getByRole('tab', { name: 'Agent Chat', exact: true }).click();
   await page.getByLabel('Chat mode').selectOption('agent');

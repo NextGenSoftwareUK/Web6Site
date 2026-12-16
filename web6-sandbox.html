@@ -682,8 +682,12 @@ console.log(catalogue);
 
 const { isError, message, result } = await web6.completion.complete({
   Provider: 'openserv',
-  Model: 'auto',
-  Messages: [{ Role: 'user', Content: 'Say hello in one sentence.' }],
+  Model: 'gpt-5.4-nano',
+  MaxTokens: 128,
+  Messages: [
+    { Role: 'system', Content: 'Answer concisely.' },
+    { Role: 'user', Content: 'Say hello in one sentence.' },
+  ],
 });
 if (isError || !result) throw new Error(message || 'OpenServ returned no completion.');
 console.log(result.content);</div>

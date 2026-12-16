@@ -22,6 +22,9 @@ test('executes the complete published OpenServ npm example and verifies its sett
   const isolated = example.replace('https://dev.api.web6.oasisomniverse.one', 'http://127.0.0.1:18081');
   expect(isolated).not.toContain('https://dev.api.web6.oasisomniverse.one');
   expect(isolated).toContain('web6.completion.complete');
+  expect(isolated).toContain("Role: 'system'");
+  expect(isolated).toContain("Model: 'gpt-5.4-nano'");
+  expect(isolated).toContain('MaxTokens: 128');
   const network = process.env.TRACK10_OPENSERV_EGRESS_NETWORK;
   expect(network).toBe('web6-track10-openserv-egress');
   const docker = args => execFileSync('docker', args, { encoding: 'utf8', timeout: 15000 });
