@@ -338,3 +338,43 @@ test('runs Decomposed from the browser and displays the three completed answers'
     .toEqual({ calls: 4, settled: 4, units: result.totalTokensUsed, receipts: 4 });
   expect(hostedAttempts).toEqual([]);
 });
+
+test('runs Voting from the browser and displays the settled consensus', async ({ page }) => {
+  test.setTimeout(250000);
+  page.setDefaultTimeout(205000);
+  const avatar = await createAvatar();
+  const taskType = 'writing';
+  for (const score of [0.99, 0.98, 0.97]) {
+    await registerAgent(avatar, 'track10-vote-browser-' + randomUUID(), { [taskType]: score });
+  }
+  const hostedAttempts = await signIn(page, avatar);
+  await page.getByRole('tab', { name: 'FAHRN + OpenServ' }).click();
+  await page.getByLabel('Dispatch Mode').selectOption('voting');
+  await page.locator('#panel-fahrn').getByLabel('Task Type').selectOption(taskType);
+  const problem = 'Reply with only the word amber. Use lowercase and no punctuation.';
+  await page.getByLabel('Problem').fill(problem);
+
+  const endpoint = '/v1/fahrn/solve';
+  const response = await observePendingAction(
+    page, '/web6' + endpoint, page.getByRole('button', { name: 'Solve Now' }),
+    () => expect(page.locator('#f-sbt')).toContainText('mode=voting'));
+  expect(response.request().postDataJSON()).toMatchObject({ mode: 'voting', taskType, problem });
+  const { result } = await response.json();
+  expect(String(result.modeUsed).toLowerCase()).toBe('voting');
+  expect(result.answer.trim()).toBe('amber');
+  const agreeingBallots = result.reasoningTrace.split('\n\n')
+    .filter(ballot => ballot.split('\n').at(-1).trim() === 'amber');
+  expect(agreeingBallots.length).toBeGreaterThanOrEqual(3);
+  await expect(page.locator('#fm-mode')).toHaveText(/^voting$/i);
+  await expect(page.locator('#fm-tok')).toHaveText(String(result.totalTokensUsed));
+  await expect(page.locator('#f-out')).toHaveText(result.answer);
+  await expect(page.locator('#f-trace')).toHaveText(result.reasoningTrace);
+  await expect(page.locator('#f-sbt')).toContainText('Done - ' + result.totalTokensUsed + ' tokens');
+
+  await expect.poll(() => {
+    const measured = readProviderUsage(avatar, endpoint);
+    return measured.calls >= agreeingBallots.length && measured.calls === measured.settled
+      && measured.calls === measured.receipts && measured.units === result.totalTokensUsed;
+  }, { timeout: 20000 }).toBe(true);
+  expect(hostedAttempts).toEqual([]);
+});
