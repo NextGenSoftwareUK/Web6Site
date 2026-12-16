@@ -1843,6 +1843,7 @@ function clearChannelSession() {
 }
 
 window.createGrant = async (endpoint, targetId, budgetId, sbId, sbtId) => {
+  const sessionRevision = avatarRevision;
   try {
     const monthly = Number(document.getElementById(budgetId).value);
     if (!Number.isFinite(monthly) || monthly <= 0) throw new Error('Enter a positive monthly budget in USD.');
@@ -1858,14 +1859,18 @@ window.createGrant = async (endpoint, targetId, budgetId, sbId, sbtId) => {
       })
     });
     const grant = await readApiJson(response, [], 'WEB4');
-    if (currentBearer() !== Authorization) return;
+    if (sessionRevision !== avatarRevision) return;
     if (typeof grant?.grantId !== 'string' || !grant.grantId || !Number.isFinite(grant.monthlyBudgetUsd)) {
       throw new Error('WEB4 did not return the grant ID and monthly budget.');
     }
     if (targetId === 'ch-grant') invalidateLinkCode();
     document.getElementById(targetId).value = grant.grantId;
     sb(sbId, sbtId, `Grant created with a $${grant.monthlyBudgetUsd} monthly budget. You can revoke it from your account.`, 'ok');
-  } catch (error) { sb(sbId, sbtId, 'Error: ' + error.message, 'err'); throw error; }
+  } catch (error) {
+    if (sessionRevision !== avatarRevision) return;
+    sb(sbId, sbtId, 'Error: ' + error.message, 'err');
+    throw error;
+  }
 };
 
 window.createLinkCode = async () => {

@@ -70,19 +70,29 @@ test('creates and reads back a Channels grant, reports an unavailable adapter, a
   const token = page.getByLabel('WEB4 session token');
   const bindingsPath = '/web6/v1/channels/bindings';
   const showBindings = page.getByRole('button', { name: 'My linked chats', exact: true });
-  for (const path of [bindingsPath, '/web6/v1/models', '/web6/v1/reasoning-network/agents']) {
+  const grantPath = '/web4/api/subscription/usage/grants';
+  for (const path of [grantPath, bindingsPath, '/web6/v1/models', '/web6/v1/reasoning-network/agents']) {
     expectedNetworkFailures.add('http://127.0.0.1:4176' + path);
   }
-  await token.fill('invalid-session-token');
-  await token.press('Tab');
-  await observePendingAction(page, bindingsPath, showBindings, async () => {
-    await expect(stage).toHaveText('Loading linked chats…');
-    await token.fill(avatar.jwt);
+  async function switchWhilePending(endpoint, button, progress) {
+    await token.fill('invalid-session-token');
     await token.press('Tab');
-  }, 401);
-  await expect(page.locator('#ch-sb')).toBeHidden();
+    await observePendingAction(page, endpoint, button, async () => {
+      await expect(stage).toHaveText(progress);
+      await token.fill(avatar.jwt);
+      await token.press('Tab');
+    }, 401);
+    await expect(page.locator('#ch-sb')).toBeHidden();
+    await expect(retry).toBeHidden();
+  }
+  await switchWhilePending(grantPath, page.getByRole('button', { name: 'Create grant', exact: true }),
+    'Creating a revocable WEB4 grant…');
+  await expect(grantField).toHaveValue('');
+  const afterDenied = await web4('/api/subscription/usage/grants', undefined, avatar.jwt);
+  expect((afterDenied.result ?? afterDenied).map(item => item.grantId)).toEqual([grantId]);
+
+  await switchWhilePending(bindingsPath, showBindings, 'Loading linked chats…');
   await expect(list).toBeEmpty();
-  await expect(retry).toBeHidden();
   await observePendingAction(page, bindingsPath, showBindings,
     () => expect(stage).toHaveText('Loading linked chats…'));
   await expect(list).toContainText('No linked chats yet.');
