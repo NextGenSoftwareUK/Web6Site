@@ -1,4 +1,5 @@
 'use strict';
+const { execFileSync } = require('node:child_process');
 const { test, expect } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, signIn } = require('../isolated-fixtures.cjs');
 
@@ -34,4 +35,46 @@ test('signs in and checks authenticated readiness through real isolated WEB4 and
   expect(catalogue.models.length).toBeGreaterThan(0);
   await expect(page.locator('#c-model option')).toHaveCount(catalogue.models.length + 1);
   expect(hostedAttempts).toEqual([]);
+});
+
+test('recovers from an actual isolated WEB6 outage through Retry', async ({ page, expectedNetworkFailures }) => {
+  test.setTimeout(90000);
+  // The avatar helper verifies that this run owns a disposable MongoDB fixture.
+  await createAvatar();
+  const container = 'web6-track10-web6';
+  const network = execFileSync('docker', ['inspect', '--format', '{{.HostConfig.NetworkMode}}', container], {
+    encoding: 'utf8', timeout: 10000,
+  }).trim();
+  const mongoId = execFileSync('docker', ['inspect', '--format', '{{.Id}}', 'web6-track10-mongo'], {
+    encoding: 'utf8', timeout: 10000,
+  }).trim();
+  expect(network).toBe('container:' + mongoId);
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Platform', exact: true }).click();
+  const endpoint = '/web6/v1/health';
+  expectedNetworkFailures.add('http://127.0.0.1:4176' + endpoint);
+
+  execFileSync('docker', ['stop', '-t', '5', container], { timeout: 15000 });
+  try {
+    const response = page.waitForResponse(receipt => new URL(receipt.url()).pathname === endpoint);
+    await page.getByRole('button', { name: 'Run Readiness Check' }).click();
+    expect((await response).status()).toBe(502);
+    await expect(page.locator('#sandbox-wait-message')).toContainText('Readiness check failed for: health');
+    const report = JSON.parse(await page.locator('#p-out').textContent());
+    expect(report.checks[0]).toMatchObject({ name: 'health', error: expect.stringMatching(/502|unavailable/i) });
+    await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+  } finally {
+    execFileSync('docker', ['start', container], { timeout: 15000 });
+  }
+
+  await expect.poll(async () => {
+    const response = await fetch('http://127.0.0.1:18081/v1/health', {
+      signal: AbortSignal.timeout(2000),
+    }).catch(() => null);
+    return response?.status;
+  }, { timeout: 35000 }).toBe(200);
+  const recovered = page.waitForResponse(receipt => new URL(receipt.url()).pathname === endpoint);
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  expect((await recovered).status()).toBe(200);
+  await expect(page.locator('#p-sbt')).toContainText('Public WEB6 health check passed');
 });
