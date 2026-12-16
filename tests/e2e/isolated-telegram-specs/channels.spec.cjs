@@ -6,7 +6,7 @@ const { test, expect } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, signIn, web4 } = require('../isolated-fixtures.cjs');
 
 test('links a chat through the real Telegram test server and displays the binding', async ({ page }) => {
-  test.setTimeout(110000);
+  test.setTimeout(160000);
   const botToken = process.env.TRACK10_TELEGRAM_TEST_BOT_TOKEN;
   const webhookSecret = process.env.TRACK10_TELEGRAM_TEST_WEBHOOK_SECRET;
   const network = process.env.TRACK10_TELEGRAM_EGRESS_NETWORK;
@@ -60,6 +60,7 @@ test('links a chat through the real Telegram test server and displays the bindin
   const grantId = grant.grantId ?? grant.result?.grantId;
   expect(grantId).toMatch(/^[0-9a-f-]{36}$/i);
   let sent;
+  let command;
   let bindingId;
   try {
     await page.locator('#ch-channel').selectOption('telegram');
@@ -74,7 +75,7 @@ test('links a chat through the real Telegram test server and displays the bindin
 
     const previous = await botApi('getUpdates', { allowed_updates: ['message'] });
     let offset = previous.length ? previous.at(-1).update_id + 1 : 0;
-    const command = 'link ' + link.code;
+    command = 'link ' + link.code;
     sent = testUser({ action: 'send', message: command });
     let update;
     await expect.poll(async () => {
@@ -101,6 +102,11 @@ test('links a chat through the real Telegram test server and displays the bindin
       execFileSync('docker', ['network', 'disconnect', network, container], { timeout: 15000 });
     }
 
+    // The webhook result proves server-side dispatch. Read the actual reply at the test user.
+    await expect.poll(() => testUser({ action: 'confirm', messageId: sent.id, message: command }).received,
+      { timeout: 25000 }).toBe(true);
+    await botApi('getUpdates', { offset, timeout: 0, allowed_updates: ['message'] });
+
     const listed = await observePendingAction(page, '/web6/v1/channels/bindings',
       page.getByRole('button', { name: 'My linked chats', exact: true }),
       () => expect(stage).toHaveText('Loading linked chats…'));
@@ -121,12 +127,13 @@ test('links a chat through the real Telegram test server and displays the bindin
           signal: AbortSignal.timeout(10000),
         });
         expect(removed.ok).toBe(true);
+        expect((await removed.json()).result).toBe(true);
       }
     } finally {
       try {
         await web4('/api/subscription/usage/grants/' + grantId + '/revoke', {}, avatar.jwt);
       } finally {
-        if (sent?.id) testUser({ action: 'cleanup', messageId: sent.id });
+        if (sent?.id) expect(testUser({ action: 'cleanup', messageId: sent.id, message: command }).cleaned).toBe(true);
       }
     }
   }

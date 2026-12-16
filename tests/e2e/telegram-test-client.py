@@ -28,17 +28,20 @@ async def main(request):
         if request["action"] == "send" and re.fullmatch(r"link [A-Z0-9]{8}", request["message"]):
             sent = await client.send_message(bot, request["message"])
             return {"id": sent.id}
-        if request["action"] == "cleanup" and isinstance(request["messageId"], int) and request["messageId"] > 0:
+        if request["action"] in ("confirm", "cleanup") and isinstance(request["messageId"], int) and request["messageId"] > 0:
             original = await client.get_messages(bot, ids=request["messageId"])
-            if original and original.out and re.fullmatch(r"link [A-Z0-9]{8}", original.raw_text or ""):
-                delete_ids = [original.id]
-                async for message in client.iter_messages(bot, limit=10, min_id=original.id, reverse=True):
-                    if message.out:
-                        break
-                    if message.sender_id == bot.id and message.raw_text == "Linked! This chat now talks to your OASIS agent.":
-                        delete_ids.append(message.id)
-                        break
-                await client.delete_messages(bot, delete_ids, revoke=True)
+            if not original or not original.out or original.raw_text != request["message"]:
+                raise ValueError("Telegram did not return the fixture link command.")
+            reply_id = None
+            async for message in client.iter_messages(bot, limit=10, min_id=original.id, reverse=True):
+                if message.out:
+                    break
+                if message.sender_id == bot.id and message.raw_text == "Linked! This chat now talks to your OASIS agent.":
+                    reply_id = message.id
+                    break
+            if request["action"] == "confirm":
+                return {"received": reply_id is not None}
+            await client.delete_messages(bot, [original.id, reply_id] if reply_id else [original.id], revoke=True)
             return {"cleaned": True}
         raise ValueError("Unsupported Telegram fixture action.")
     finally:
