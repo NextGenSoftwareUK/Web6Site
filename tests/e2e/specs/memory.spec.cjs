@@ -18,8 +18,11 @@ test('requires a holon UUID, a memory value and an independent semantic query', 
   await expect(message).toContainText('Enter a valid holon UUID.');
 
   await holon.fill('fdf6057f-0371-42ab-9ff0-9cc118ca651b');
-  await page.getByLabel('Retention').selectOption('Ephemeral');
-  await expect(page.getByLabel('Retention')).toHaveValue('Ephemeral');
+  const retention = page.getByLabel('Retention');
+  for (const policy of ['Session', 'Ephemeral', 'Persistent']) {
+    await retention.selectOption(policy);
+    await expect(retention).toHaveValue(policy);
+  }
   await page.getByLabel('Memory Value').fill('');
   await page.getByRole('button', { name: 'Write Memory' }).click();
   await expect(message).toContainText('Enter a memory value.');
@@ -29,6 +32,7 @@ test('requires a holon UUID, a memory value and an independent semantic query', 
   await expect(message).toContainText('Enter a search query.');
 
   await page.getByLabel('Search query').fill('A separate query');
+  await expect(page.getByLabel('Memory Value')).toHaveValue('The stored value has its own field.');
   await page.getByRole('button', { name: 'Semantic Search' }).click();
   await expect(message).toContainText('Sign in with your OASIS avatar first');
 
