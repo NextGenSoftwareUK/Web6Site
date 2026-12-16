@@ -194,6 +194,8 @@ nav{padding-inline:var(--space-16)}
 .cmp td:last-child{color:var(--textb)}
 .yes{color:var(--green)}.no{color:var(--red)}.part{color:var(--gold)}
 .list{display:flex;flex-direction:column;gap:var(--space-8);margin-top:var(--space-12)}
+.schedule-run-history{margin:var(--space-8) 0 0;padding-inline-start:var(--space-24);overflow-wrap:anywhere}
+.schedule-run-history li+li{margin-top:var(--space-8)}
 .row-item{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:var(--space-12) var(--space-12);font-family:'Share Tech Mono',monospace;font-size:max(11px,var(--minimum-copy-size));color:var(--textb)}
 </style>
 </head>
@@ -1959,9 +1961,10 @@ window.listSchedules = async () => {
         if (!Array.isArray(runs)) throw new Error('WEB6 returned invalid run history.');
         const recent = runs.map(run => {
           const delivery = run.deliveryStatus && run.deliveryStatus !== 'none' ? ' / ' + esc(run.deliveryStatus) : '';
-          return esc(run.status) + delivery;
+          const detail = run.output || run.message;
+          return '<li>' + esc(run.status) + delivery + (detail ? '<div>' + esc(detail) + '</div>' : '') + '</li>';
         });
-        history = recent.length ? 'Recent runs: ' + recent.join(', ') : 'No runs yet.';
+        history = recent.length ? 'Recent runs:<ul class="schedule-run-history">' + recent.join('') + '</ul>' : 'No runs yet.';
       } catch (error) {
         failedCount++;
         history = 'Run history unavailable: ' + esc(error.message);
