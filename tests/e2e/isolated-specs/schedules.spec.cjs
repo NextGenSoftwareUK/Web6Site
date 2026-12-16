@@ -69,7 +69,10 @@ test('creates a budgeted schedule and independently reads back its configuration
   await observePendingAction(page, '/web6/v1/schedules', showSchedules,
     () => expect(historyStage).toHaveText('Loading schedules…'), 401);
   await expect(page.locator('#sandbox-wait-message')).toContainText('Sign in with your OASIS avatar again');
+  const retry = page.getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeVisible();
   await tokenInput.fill(avatar.jwt);
+  await expect(retry).toBeHidden();
   await tokenInput.press('Tab');
   await observePendingAction(page, '/web6/v1/schedules', showSchedules,
     () => expect(historyStage).toHaveText('Loading schedules…'));
