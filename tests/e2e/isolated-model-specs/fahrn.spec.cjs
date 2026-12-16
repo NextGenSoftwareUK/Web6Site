@@ -15,6 +15,20 @@ function readProviderUsage(avatar, endpoint) {
   return JSON.parse(execFileSync('docker', ['exec', 'web6-track10-mongo', 'mongosh', '--quiet', '--eval', query], { encoding: 'utf8' }));
 }
 
+async function dispatch(avatar, body) {
+  return fetch('http://127.0.0.1:18081/v1/reasoning-network/dispatch', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + avatar.jwt,
+      'Idempotency-Key': randomUUID(),
+    },
+    body: JSON.stringify(body),
+    redirect: 'error',
+    signal: AbortSignal.timeout(150000),
+  });
+}
+
 test('reads the OpenServ catalogue and agent registry and estimates FAHRN cost', async ({ page }) => {
   const avatar = await createAvatar();
   const agentName = 'track10-fahrn-' + randomUUID();
@@ -126,24 +140,14 @@ test('shares the real dispatch budget across parallel agents and records both re
   for (const score of [0.99, 0.98]) {
     agents.push(await registerAgent(avatar, 'track10-parallel-' + randomUUID(), { [taskType]: score }));
   }
-  const response = await fetch('http://127.0.0.1:18081/v1/reasoning-network/dispatch', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: 'Bearer ' + avatar.jwt,
-      'Idempotency-Key': randomUUID(),
-    },
-    body: JSON.stringify({
-      problem: 'Plan a simple two-step calculation: add 18 plus 7, then state the result.',
-      taskType,
-      mode: 'parallel',
-      eligibleAgentIds: agents,
-      maxTokensPerAgent: 1200,
-      maxTotalTokens: 8000,
-      maxCostUsd: 0,
-    }),
-    redirect: 'error',
-    signal: AbortSignal.timeout(150000),
+  const response = await dispatch(avatar, {
+    problem: 'Plan a simple two-step calculation: add 18 plus 7, then state the result.',
+    taskType,
+    mode: 'parallel',
+    eligibleAgentIds: agents,
+    maxTokensPerAgent: 1200,
+    maxTotalTokens: 8000,
+    maxCostUsd: 0,
   });
   expect(response.status).toBe(200);
   const { result } = await response.json();
@@ -155,4 +159,56 @@ test('shares the real dispatch budget across parallel agents and records both re
   expect(result.tokensUsedTotal).toBeLessThanOrEqual(8000);
   await expect.poll(() => readProviderUsage(avatar, '/v1/reasoning-network/dispatch'), { timeout: 20000 })
     .toEqual({ calls: 2, settled: 2, units: result.tokensUsedTotal, receipts: 2 });
+});
+
+test('keeps debate within the provider limit through proposer, critic, and judge', async () => {
+  test.setTimeout(190000);
+  const avatar = await createAvatar();
+  const taskType = 'track10_debate_' + randomUUID();
+  const agents = [];
+  for (const score of [0.99, 0.98, 0.97]) {
+    agents.push(await registerAgent(avatar, 'track10-debate-' + randomUUID(), { [taskType]: score }));
+  }
+  const response = await dispatch(avatar, {
+    problem: 'What is 18 plus 7? State the number with one short supporting equation.',
+    taskType,
+    mode: 'debate',
+    eligibleAgentIds: agents,
+    maxTokensPerAgent: 1200,
+    maxTotalTokens: 12000,
+    maxCostUsd: 0,
+  });
+  const payload = await response.json();
+  if (!response.ok) {
+    const text = String(payload.message ?? '');
+    const codes = text.match(/FAHRN_[A-Z_]+|Provider call count exceeds the authorized usage reservation|deadline|timed out/gi) ?? [];
+    const usage = readProviderUsage(avatar, '/v1/reasoning-network/dispatch');
+    expect(response.status, JSON.stringify({ codes, usage })).toBe(200);
+  }
+  const { result } = payload;
+  expect(String(result.modeUsed).toLowerCase()).toBe('debate');
+  expect(result.agentPlans.map(plan => plan.agentId)).toEqual(agents);
+  expect(result.agentPlans.every(plan => plan.tokensUsed > 0 && !plan.stalled)).toBe(true);
+  expect(result.winningAgentId).toBe(agents[2]);
+  expect(result.finalAnswer).toMatch(/\b25\b/);
+  await expect.poll(() => readProviderUsage(avatar, '/v1/reasoning-network/dispatch'), { timeout: 20000 })
+    .toEqual({ calls: 3, settled: 3, units: result.tokensUsedTotal, receipts: 3 });
+});
+
+test('reports budget failure when no decomposed agent can produce a usable plan', async () => {
+  const avatar = await createAvatar();
+  const taskType = 'track10_decomposed_' + randomUUID();
+  const agent = await registerAgent(avatar, 'track10-decomposed-' + randomUUID(), { [taskType]: 0.99 });
+  const response = await dispatch(avatar, {
+    problem: 'Plan a simple two-step calculation.',
+    taskType,
+    mode: 'decomposed',
+    eligibleAgentIds: [agent],
+    maxTokensPerAgent: 1200,
+    maxTotalTokens: 1,
+  });
+  expect(response.status).toBe(400);
+  const rejection = await response.json();
+  expect(rejection.message).toContain('FAHRN_BUDGET_EXCEEDED');
+  expect(readProviderUsage(avatar, '/v1/reasoning-network/dispatch')).toEqual({ calls: 0, settled: 0, units: 0, receipts: 0 });
 });

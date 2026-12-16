@@ -1282,7 +1282,8 @@ window.fSolve = async () => {
     show('f-out', result.answer);
     if (result.reasoningTrace) { const t=document.getElementById('f-trace'); t.textContent=result.reasoningTrace; t.classList.add('show') }
     const ag = Array.isArray(result.agentsUsed) ? result.agentsUsed.join(', ') : '-';
-    sb('f-sb','f-sbt',`Done - ${result.totalTokensUsed??'?'} tokens - cost not reported - agents: ${ag}`,'ok');
+    if (response.isWarning) sb('f-sb','f-sbt',response.message,'info');
+    else sb('f-sb','f-sbt',`Done - ${result.totalTokensUsed??'?'} tokens - cost not reported - agents: ${ag}`,'ok');
   } catch(e) { sb('f-sb','f-sbt','Error: '+e.message,'err'); throw e; }
 };
 
