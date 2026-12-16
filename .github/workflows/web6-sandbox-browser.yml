@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, 'work/nova-track10']
+    tags: ['track10-browser-review-*']
     paths:
       - web6-sandbox.html
       - web6-sandbox-icon.png
@@ -46,7 +47,7 @@ jobs:
           if [[ "$FULL_BROWSER_MATRIX" == true ]]; then
             npm test
           else
-            echo "Functional checkpoint on desktop Chromium. The full visual matrix runs on pull requests, main, or manual dispatch." >> "$GITHUB_STEP_SUMMARY"
+            echo "Functional checkpoint on desktop Chromium. Review tags, pull requests, and main run the full visual matrix." >> "$GITHUB_STEP_SUMMARY"
             npm test -- --project=chromium-desktop --grep-invert 'checks layout and axe on|each tab opens and matches its approved screenshot'
           fi
       - name: Create a single failure review page
