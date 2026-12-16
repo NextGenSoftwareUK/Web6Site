@@ -8,7 +8,13 @@ test('executes code in the isolated Judge0 sandbox and settles provider-measured
   test.setTimeout(200000);
   const sandboxUrl = execFileSync('docker', ['exec', 'web6-track10-web6', 'printenv', 'JUDGE0_BASE_URL'],
     { encoding: 'utf8', timeout: 10000 }).trim();
-  expect(/^http:\/\/judge0(?::\d+)?\/?$/.test(sandboxUrl), 'The WEB6 fixture targets the isolated Judge0 service').toBe(true);
+  const network = process.env.TRACK10_JUDGE0_EGRESS_NETWORK;
+  if (network) {
+    expect(network).toBe('web6-track10-judge0-egress');
+    expect(sandboxUrl).toBe(process.env.TRACK10_JUDGE0_TEST_URL);
+  } else {
+    expect(/^http:\/\/judge0(?::\d+)?\/?$/.test(sandboxUrl), 'WEB6 targets the isolated Judge0 service').toBe(true);
+  }
 
   const avatar = await createAvatar();
   const hostedAttempts = await signIn(page, avatar);
@@ -21,8 +27,16 @@ test('executes code in the isolated Judge0 sandbox and settles provider-measured
   await page.getByRole('textbox', { name: 'Message your WEB6 agent' }).fill(
     'Call oasis_agent_code_execute now, using the python language and exactly this code: print(1000 + 729). Then report the actual stdout.');
   page.setDefaultTimeout(180000);
-  const receipt = await observePendingAction(page, '/web6/v1/agent/run', page.getByRole('button', { name: 'Send', exact: true }),
-    () => expect(page.locator('#c-sbt')).toContainText('Agent is working'));
+  const docker = args => execFileSync('docker', args, { encoding: 'utf8', timeout: 15000 });
+  if (network) docker(['network', 'connect', network, 'web6-track10-mongo']);
+  let receipt;
+  try {
+    receipt = await observePendingAction(page, '/web6/v1/agent/run', page.getByRole('button', { name: 'Send', exact: true }),
+      () => expect(page.locator('#c-sbt')).toContainText('Agent is working'));
+    await receipt.finished();
+  } finally {
+    if (network) docker(['network', 'disconnect', network, 'web6-track10-mongo']);
+  }
   expect(receipt.request().postDataJSON().allowCodeExecution).toBe(true);
   const { result, isError } = await receipt.json();
   expect(isError).toBe(false);
