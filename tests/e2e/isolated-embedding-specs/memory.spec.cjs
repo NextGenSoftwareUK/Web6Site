@@ -1,12 +1,46 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
 const { test, expect } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, readIsolatedMongo, signIn } = require('../isolated-fixtures.cjs');
+
+async function publishVllmRate(token, model) {
+  const key = process.env.TRACK10_WEB6_ADMIN_KEY;
+  expect(Boolean(key), 'The disposable WEB6 catalogue key is configured').toBe(true);
+  const url = 'http://127.0.0.1:18081/v1/admin/config/catalogue';
+  const headers = { Authorization: 'Bearer ' + token, 'X-Web6-Admin-Key': key };
+  const current = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(10000) });
+  expect(current.status).toBe(200);
+  const catalogue = await current.json();
+  let entry = catalogue.models.find(item => item.provider.toLowerCase() === 'vllm' && item.id === model);
+  if (!entry) {
+    entry = {
+      id: model, name: 'Track 10 local embedding model', provider: 'VLLM', providerName: 'vLLM',
+      minPlan: 'Free', minPlanLabel: 'Free', contextWindow: 512,
+      inputPer1kUSD: 0, outputPer1kUSD: 0, capabilities: ['embeddings'],
+    };
+    catalogue.models.push(entry);
+    catalogue.version = 'track10-vllm-' + randomUUID();
+    const published = await fetch(url + '/publish', {
+      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ catalogue, reason: 'Price the disposable self-hosted Track 10 embedding model at zero' }),
+      redirect: 'error', signal: AbortSignal.timeout(15000),
+    });
+    expect(published.status).toBe(200);
+    expect((await published.json()).activeVersion).toBe(catalogue.version);
+  }
+  expect(entry).toMatchObject({ minPlan: 'Free', inputPer1kUSD: 0, outputPer1kUSD: 0 });
+}
 
 test('embeds and writes memory, then retrieves it with a different semantic query', async ({ page }) => {
   const provider = process.env.TRACK10_RECEIPTED_EMBEDDING_PROVIDER;
   expect(Boolean(provider), 'The fixture uses an approved embedding provider with usage receipts').toBe(true);
   const avatar = await createAvatar();
+  if (provider === 'vllm') {
+    const model = process.env.TRACK10_VLLM_MODEL;
+    expect(Boolean(model), 'The disposable vLLM model is pinned').toBe(true);
+    await publishVllmRate(avatar.jwt, model);
+  }
   const hostedAttempts = await signIn(page, avatar);
   await page.getByRole('tab', { name: 'Memory Hierarchy', exact: true }).click();
 
