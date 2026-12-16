@@ -543,12 +543,12 @@ nav{padding-inline:var(--space-16)}
       <div class="ct">Cost Comparison — Direct vs BRAID</div>
       <div class="cs">Based on arXiv:2512.15959. Live data from your last FAHRN solve updates automatically.</div>
       <div class="r2">
-        <div class="fl"><label for="cq">Monthly queries</label><input type="number" id="cq" value="50000" min="1"></div>
+        <div class="fl"><label for="cq">Monthly queries</label><input type="number" id="cq" value="50000" min="0"></div>
         <div class="fl"><label for="ctok">Avg tokens / query</label><input type="number" id="ctok" value="2000" min="1"></div>
       </div>
       <div class="r2">
-        <div class="fl"><label for="cdr">Direct provider ($/M tokens)</label><input type="number" id="cdr" value="3.00" step="0.01"></div>
-        <div class="fl"><label for="cbr">BRAID solver ($/M tokens)</label><input type="number" id="cbr" value="0.15" step="0.01"></div>
+        <div class="fl"><label for="cdr">Direct provider ($/M tokens)</label><input type="number" id="cdr" value="3.00" min="0" step="0.01"></div>
+        <div class="fl"><label for="cbr">BRAID solver ($/M tokens)</label><input type="number" id="cbr" value="0.15" min="0" step="0.01"></div>
       </div>
       <div class="brow"><button class="btn bg" onclick="calcCost()">Calculate</button></div>
 
@@ -573,7 +573,7 @@ nav{padding-inline:var(--space-16)}
 
       <div class="sbanner" id="sbanner" style="display:none">
         <div class="sbig" id="s-mult">—×</div>
-        <div class="slabel">performance-per-dollar improvement</div>
+        <div class="slabel">Direct cost ÷ BRAID cost</div>
         <div style="margin-top:var(--space-8);font-size:max(12px,var(--minimum-copy-size));color:var(--text)">
           Monthly saving: <span id="s-mo" style="color:var(--green);font-family:'Orbitron',sans-serif;font-size:1rem"></span>
           &nbsp;·&nbsp;Annual: <span id="s-yr" style="color:var(--green);font-family:'Orbitron',sans-serif"></span>
@@ -1536,27 +1536,38 @@ function liveUpdate(res) {
 }
 
 window.calcCost = () => {
-  const q=+document.getElementById('cq').value||50000;
-  const t=+document.getElementById('ctok').value||2000;
-  const dr=+document.getElementById('cdr').value||3.0;
-  const br=+document.getElementById('cbr').value||0.15;
-  const dc = (q*t/1e6)*dr;
-  const bc = (q*t/1e6)*br + (dr*2000/1e6); // one generator call amortised
-  const mult = dc/bc;
-  const save = dc-bc;
-  document.getElementById('c-q').textContent=q.toLocaleString();
-  document.getElementById('c-t').textContent=t.toLocaleString();
-  document.getElementById('c-dr').textContent='$'+dr.toFixed(2);
-  document.getElementById('c-dc').textContent='$'+dc.toFixed(2);
-  document.getElementById('c-q2').textContent=q.toLocaleString();
-  document.getElementById('c-t2').textContent=t.toLocaleString();
-  document.getElementById('c-br').textContent='$'+br.toFixed(2);
-  document.getElementById('c-bc').textContent='$'+bc.toFixed(2);
-  document.getElementById('s-mult').textContent=mult.toFixed(0)+'×';
-  document.getElementById('s-mo').textContent='$'+save.toFixed(0);
-  document.getElementById('s-yr').textContent='$'+(save*12).toFixed(0);
-  document.getElementById('cgrid').style.display='';
-  document.getElementById('sbanner').style.display='';
+  function scenarioValue(id) {
+    const input = document.getElementById(id);
+    const value = input.valueAsNumber;
+    if (Number.isFinite(value) && value >= Number(input.min)) return value;
+    input.value = input.defaultValue;
+    return input.valueAsNumber;
+  }
+
+  const q = scenarioValue('cq');
+  const t = scenarioValue('ctok');
+  const dr = scenarioValue('cdr');
+  const br = scenarioValue('cbr');
+  const dc = (q * t / 1e6) * dr;
+  const generatorCost = q > 0 ? dr * 2000 / 1e6 : 0;
+  const bc = (q * t / 1e6) * br + generatorCost;
+  const save = dc - bc;
+  const formatSavings = value => (value < 0 ? '-$' : '$') + Math.abs(value).toFixed(0);
+  document.getElementById('c-q').textContent = q.toLocaleString();
+  document.getElementById('c-t').textContent = t.toLocaleString();
+  document.getElementById('c-dr').textContent = '$' + dr.toFixed(2);
+  document.getElementById('c-dc').textContent = '$' + dc.toFixed(2);
+  document.getElementById('c-q2').textContent = q.toLocaleString();
+  document.getElementById('c-t2').textContent = t.toLocaleString();
+  document.getElementById('c-br').textContent = '$' + br.toFixed(2);
+  document.getElementById('c-bc').textContent = '$' + bc.toFixed(2);
+  document.getElementById('s-mult').textContent = bc > 0
+    ? (dc / bc).toLocaleString('en-US', { maximumFractionDigits: 2 }) + '×'
+    : '—';
+  document.getElementById('s-mo').textContent = formatSavings(save);
+  document.getElementById('s-yr').textContent = formatSavings(save * 12);
+  document.getElementById('cgrid').style.display = '';
+  document.getElementById('sbanner').style.display = '';
 };
 window.calcCost();
 
