@@ -1,7 +1,8 @@
 'use strict';
 
+const { execFileSync } = require('node:child_process');
 const { test, expect, expectWaitLayout } = require('../fixtures.cjs');
-const { createAvatar, describeHttpFailure, signIn } = require('../isolated-fixtures.cjs');
+const { createAvatar, describeHttpFailure, observePendingAction, signIn } = require('../isolated-fixtures.cjs');
 
 test('runs the real memory tool and reads the saved item back from WEB6', async ({ page }) => {
   test.setTimeout(200000);
@@ -71,4 +72,42 @@ test('runs the real memory tool and reads the saved item back from WEB6', async 
   const data = await readback.json();
   expect(data.result.some(({ item }) => item.fieldName === memoryKey && item.value === memoryValue)).toBe(true);
   expect(hostedAttempts).toEqual([]);
+});
+
+test('runs a read-only tool from the real public Microsoft Learn MCP service', async ({ page }) => {
+  test.setTimeout(200000);
+  const network = process.env.TRACK10_MCP_EGRESS_NETWORK;
+  expect(network).toBe('web6-track10-mcp-egress');
+  const avatar = await createAvatar();
+  const hostedAttempts = await signIn(page, avatar);
+  await page.getByRole('tab', { name: 'Agent Chat', exact: true }).click();
+  await page.getByLabel('Chat mode').selectOption('agent');
+  await page.getByLabel('Model', { exact: true }).selectOption({ label: 'llama3.2 (Ollama)' });
+  await page.getByRole('checkbox', { name: /Holonic Memory/ }).uncheck();
+  const url = 'https://learn.microsoft.com/api/mcp';
+  const toolName = 'mcp__learn__microsoft_docs_search';
+  await page.getByLabel('Remote MCP server (optional)').fill('learn=' + url);
+  await page.getByRole('textbox', { name: 'Message your WEB6 agent' }).fill(
+    'Call ' + toolName + ' now with the search query "C# string interpolation language reference". Then give one link returned by that tool.');
+  page.setDefaultTimeout(180000);
+
+  const container = 'web6-track10-mongo';
+  execFileSync('docker', ['network', 'connect', network, container], { timeout: 15000 });
+  try {
+    const response = await observePendingAction(page, '/web6/v1/agent/run',
+      page.getByRole('button', { name: 'Send', exact: true }),
+      () => expect(page.locator('#c-sbt')).toContainText('Agent is working'));
+    expect(response.request().postDataJSON().mcpServers).toEqual([{ name: 'learn', url }]);
+    const { result, isError } = await response.json();
+    expect(isError).toBe(false);
+    expect(result.status).toBe('completed');
+    expect(result.availableTools).toContain(toolName);
+    const call = result.steps.flatMap(step => step.toolCalls ?? []).find(entry => entry.name === toolName);
+    expect(call).toMatchObject({ executedBy: 'mcp', isError: false });
+    expect(call.result).toMatch(/https:\/\/learn\.microsoft\.com\//i);
+    await expect(page.locator('#c-log .tool-detail').filter({ hasText: toolName })).toContainText(call.result.slice(0, 100));
+    expect(hostedAttempts).toEqual([]);
+  } finally {
+    execFileSync('docker', ['network', 'disconnect', network, container], { timeout: 15000 });
+  }
 });
