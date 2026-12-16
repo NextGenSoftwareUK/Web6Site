@@ -243,3 +243,32 @@ test('requires a real voting quorum and records separate agreeing ballots', asyn
   await expect.poll(() => readProviderUsage(avatar, endpoint), { timeout: 20000 })
     .toEqual({ calls: 3, settled: 3, units: result.tokensUsedTotal, receipts: 3 });
 });
+
+test('runs the browser Auto action and displays the resolved dispatch mode', async ({ page }) => {
+  test.setTimeout(190000);
+  page.setDefaultTimeout(150000);
+  const avatar = await createAvatar();
+  const taskType = 'code';
+  await registerAgent(avatar, 'track10-auto-' + randomUUID(), { [taskType]: 0.99 });
+  const hostedAttempts = await signIn(page, avatar);
+  await page.getByRole('tab', { name: 'FAHRN + OpenServ' }).click();
+  await page.getByLabel('Dispatch Mode').selectOption('auto');
+  await page.locator('#panel-fahrn').getByLabel('Task Type').selectOption(taskType);
+  const problem = 'What number does this JavaScript print? console.log(25); Reply with only the number.';
+  await page.getByLabel('Problem').fill(problem);
+
+  const endpoint = '/v1/fahrn/solve';
+  const response = await observePendingAction(
+    page, '/web6' + endpoint, page.getByRole('button', { name: 'Solve Now' }),
+    () => expect(page.locator('#f-sbt')).toContainText('mode=auto'));
+  expect(response.request().postDataJSON()).toMatchObject({ mode: 'auto', taskType, problem });
+  const { result } = await response.json();
+  expect(result.taskTypeClassified).toBe(taskType);
+  expect(String(result.modeUsed).toLowerCase()).toBe('serial');
+  expect(result.answer).toMatch(/\b25\b/);
+  await expect(page.locator('#fm-mode')).toHaveText(/^serial$/i);
+  await expect(page.locator('#f-out')).toHaveText(result.answer);
+  await expect.poll(() => readProviderUsage(avatar, endpoint), { timeout: 20000 })
+    .toEqual({ calls: 1, settled: 1, units: result.totalTokensUsed, receipts: 1 });
+  expect(hostedAttempts).toEqual([]);
+});
