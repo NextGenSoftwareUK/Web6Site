@@ -9,6 +9,7 @@ test('streams a real reply, restores the controls, and starts a fresh conversati
   const avatar = await createAvatar();
   const hostedAttempts = await signIn(page, avatar);
   await page.getByRole('tab', { name: 'Agent Chat', exact: true }).click();
+  await page.getByLabel('Model', { exact: true }).selectOption({ label: 'llama3.2 (Ollama)' });
 
   const input = page.getByRole('textbox', { name: 'Message your WEB6 agent' });
   const send = page.getByRole('button', { name: 'Send', exact: true });
@@ -49,6 +50,7 @@ test('streams a real reply, restores the controls, and starts a fresh conversati
     expect(response.status(), 'Streaming request returned ' + reason).toBe(200);
   }
   expect(await response.headerValue('content-type')).toContain('text/event-stream');
+  expect(response.request().postDataJSON()).toMatchObject({ Provider: 'Ollama', Model: 'llama3.2' });
   expect(response.request().postDataJSON().Tools).toEqual([]);
   await expect(stage).toHaveText(/^Done · Ollama\/llama3\.2 · \d+ output tokens$/i, { timeout: 175000 });
   expect(await stage.evaluate(element => element.observedStages)).toContain('Receiving the streamed reply…');

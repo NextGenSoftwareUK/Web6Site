@@ -1561,7 +1561,7 @@ async function streamChat(turn, answer) {
     method: 'POST',
     headers: turn.headers,
     body: JSON.stringify({
-      Provider: 'auto',
+      Provider: turn.provider,
       Model: turn.model,
       Messages: turn.history.concat({ role: 'user', content: turn.text }),
       Tools: [],
@@ -1626,11 +1626,13 @@ window.agentSend = () => {
 
   const bearer = currentBearer();
   const history = chat.history.slice(-12);
-  const model = document.getElementById('c-model').value;
+  const selectedModel = document.getElementById('c-model').selectedOptions[0];
+  const model = selectedModel?.dataset.model || 'auto';
+  const provider = selectedModel?.dataset.provider || 'auto';
   const mode = chatMode.value;
   const agent = document.getElementById('c-agent').value;
   const turn = {
-    text, bearer, history, model, mode, agent,
+    text, bearer, history, model, provider, mode, agent,
     generation: chat.generation,
     headers: { 'Content-Type': 'application/json', Authorization: bearer, 'Idempotency-Key': crypto.randomUUID() },
     memoryOperationId: crypto.randomUUID(),
@@ -1638,7 +1640,7 @@ window.agentSend = () => {
     mcp: document.getElementById('c-mcp').value.trim(),
     body: {
       task: text, history, taskCategory: document.getElementById('c-cat').value.trim() || 'chat',
-      model, provider: 'auto', maxSteps: 3, maxTokens: 600,
+      model, provider, maxSteps: 3, maxTokens: 600,
       allowCodeExecution: document.getElementById('c-code').checked
     }
   };
@@ -1782,7 +1784,10 @@ window.loadChatChoices = async function loadChatChoices() {
     const select = document.getElementById('c-model');
     (models.models || models.result || []).forEach(m => {
       const o = document.createElement('option');
-      o.value = m.id; o.textContent = `${m.id} (${m.provider ?? m.providerName ?? ''})`;
+      o.dataset.model = m.id;
+      o.dataset.provider = m.provider;
+      o.value = `${m.provider}:${m.id}`;
+      o.textContent = `${m.id} (${m.providerName ?? m.provider})`;
       select.appendChild(o);
     });
   } catch (e) { failure = e; }

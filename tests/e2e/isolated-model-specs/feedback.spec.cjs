@@ -19,6 +19,7 @@ test('records both feedback choices and verifies the saved SkillOpt rollouts', a
   const catalogue = await (await catalogueResponse).json();
   expect(catalogue.models.length).toBeGreaterThan(60);
   await expect(page.locator('#c-model option')).toHaveCount(catalogue.models.length + 1);
+  await page.getByLabel('Model', { exact: true }).selectOption({ label: 'llama3.2 (Ollama)' });
   await page.getByLabel('Holonic Memory', { exact: false }).uncheck();
   await page.getByLabel('Agent (SkillOpt skill)').selectOption(agentId);
   const category = 'track10_feedback';
@@ -40,6 +41,7 @@ test('records both feedback choices and verifies the saved SkillOpt rollouts', a
     const completion = page.waitForResponse(response => new URL(response.url()).pathname === '/web6/v1/agent/run', { timeout: 170000 });
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     const receipt = await completion;
+    expect(receipt.request().postDataJSON()).toMatchObject({ provider: 'Ollama', model: 'llama3.2' });
     const data = await receipt.json();
     expect(receipt.status(), String(data.message ?? '').slice(0, 160)).toBe(200);
     expect(data.result.status).toBe('completed');
