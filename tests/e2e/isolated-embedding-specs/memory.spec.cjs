@@ -53,17 +53,23 @@ test('embeds and writes memory, then retrieves it with a different semantic quer
 
   const field = 'officeLocation';
   const value = 'The team meets on Thursdays in the cobalt conference room.';
-  await page.getByLabel('Field Name').fill(field);
-  await page.locator('#m-val').fill(value);
+  const decoy = { fieldName: 'bicycleStorage', value: 'The bicycle pump is stored beneath the workbench.' };
   const stage = page.locator('#mw-sbt');
   const write = page.getByRole('button', { name: 'Write Memory' });
-  const writeResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/web6' + path + '/memory');
-  await observePendingAction(page, '/web6/v1/embed', write,
-    () => expect(stage).toHaveText('Embedding the memory value…'));
-  const stored = await writeResponse;
-  expect(stored.status()).toBe(200);
-  expect((await stored.json()).result).toBe(true);
-  await expect(stage).toHaveText('Memory stored.');
+  async function writeMemory(fieldName, memoryValue) {
+    await page.getByLabel('Field Name').fill(fieldName);
+    await page.locator('#m-val').fill(memoryValue);
+    const writeResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/web6' + path + '/memory');
+    await observePendingAction(page, '/web6/v1/embed', write,
+      () => expect(stage).toHaveText('Embedding the memory value…'));
+    const stored = await writeResponse;
+    expect(stored.status()).toBe(200);
+    expect((await stored.json()).result).toBe(true);
+    await expect(stage).toHaveText('Memory stored.');
+  }
+
+  await writeMemory(decoy.fieldName, decoy.value);
+  await writeMemory(field, value);
 
   const readback = await fetch('http://127.0.0.1:18081' + path + '/memory/search?q=officeLocation', {
     headers: { Authorization: 'Bearer ' + avatar.jwt },
@@ -79,7 +85,11 @@ test('embeds and writes memory, then retrieves it with a different semantic quer
     page.getByRole('button', { name: 'Semantic Search' }),
     () => expect(stage).toHaveText('Searching memory by embedding similarity…'));
   const matches = (await search.json()).result;
-  expect(matches.some(({ item, score }) => item.fieldName === field && item.value === value && Number.isFinite(score))).toBe(true);
+  expect(matches).toHaveLength(2);
+  expect(matches[0].item).toMatchObject({ fieldName: field, value });
+  expect(matches[1].item).toMatchObject(decoy);
+  expect(matches.every(match => Number.isFinite(match.score))).toBe(true);
+  expect(matches[0].score).toBeGreaterThan(matches[1].score);
   await expect(page.locator('#m-out')).toContainText(value);
   await expect(stage).toContainText('results for "' + question + '"');
 
@@ -88,7 +98,7 @@ test('embeds and writes memory, then retrieves it with a different semantic quer
     + 'print(JSON.stringify(rows.map(row => ({provider:String(row.Provider).toLowerCase(),'
     + 'settled:String(row.Status).toLowerCase()==="settled", id:row.ProviderRequestId, units:Number(row.Units)}))));';
   const receipts = JSON.parse(readIsolatedMongo(query));
-  expect(receipts.map(row => row.settled && row.units > 0 && row.provider === provider.toLowerCase())).toEqual([true, true]);
-  expect(new Set(receipts.map(row => row.id).filter(Boolean)).size).toBe(2);
+  expect(receipts.map(row => row.settled && row.units > 0 && row.provider === provider.toLowerCase())).toEqual([true, true, true]);
+  expect(new Set(receipts.map(row => row.id).filter(Boolean)).size).toBe(3);
   expect(hostedAttempts).toEqual([]);
 });
