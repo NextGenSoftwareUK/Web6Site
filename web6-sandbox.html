@@ -1770,7 +1770,7 @@ window.loadChatChoices = async function loadChatChoices() {
   try {
     const agents = await apiJson(`${BASE}/v1/reasoning-network/agents`, { headers: hdrs() });
     const select = document.getElementById('c-agent');
-    (agents.result || []).slice(0, 50).forEach(a => {
+    (agents.result || []).forEach(a => {
       const o = document.createElement('option');
       o.value = a.id;
       o.textContent = a.agentName || o.value;
