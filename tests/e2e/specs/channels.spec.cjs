@@ -38,6 +38,14 @@ test('requires a grant and authentication before showing channel results', async
   await page.getByRole('button', { name: 'Generate link code' }).click();
   await expect(page.locator('#ch-sbt')).toContainText('Create or paste a channel grant first');
   await expect(page.locator('#ch-code-row')).toBeHidden();
+  const grant = page.getByLabel('Channel grant ID');
+  await grant.fill('not-a-grant');
+  await page.getByRole('button', { name: 'Generate link code' }).click();
+  await expect(page.locator('#ch-sbt')).toContainText('Enter the channel grant ID as a UUID');
+  await expect(page.locator('#ch-code-row')).toBeHidden();
+  await grant.fill('cd8b9511-4b1e-4886-a353-f3089d3196a4');
+  await page.getByRole('button', { name: 'Generate link code' }).click();
+  await expect(page.locator('#ch-sbt')).toContainText('Sign in with your OASIS avatar first');
   await channel.selectOption('signal');
   await expect(page.locator('#ch-sbt')).toBeHidden();
 
