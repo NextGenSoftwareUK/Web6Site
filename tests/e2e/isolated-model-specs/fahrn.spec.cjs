@@ -181,7 +181,7 @@ test('shares the real dispatch budget across parallel agents and records both re
   expect(String(result.modeUsed).toLowerCase()).toBe('parallel');
   expect(result.agentPlans.map(plan => plan.agentId).sort()).toEqual(agents.sort());
   expect(result.agentPlans.every(plan => plan.tokensUsed > 0)).toBe(true);
-  expect(result.finalMermaidPlan.trim()).not.toBe('');
+  expect(result.finalAnswer).toMatch(/\b25\b/);
   expect(result.costUsdTotal).toBe(0);
   expect(result.tokensUsedTotal).toBeLessThanOrEqual(8000);
   await expect.poll(() => readProviderUsage(avatar, '/v1/reasoning-network/dispatch'), { timeout: 20000 })
@@ -406,8 +406,13 @@ for (const [mode, taskType, minimumCalls] of [['parallel', 'architecture', 2], [
     if (mode === 'parallel') expect(result).toMatchObject({ braidGraphId: existingGraphId, braidGraphWasReused: true });
     await expect(page.locator('#f-out')).toHaveText(result.answer);
     await expect(page.locator('#fm-mode')).toHaveText(new RegExp('^' + mode + '$', 'i'));
+    // Parallel uses the active registry when the browser does not send eligible agent IDs.
+    const expectedCalls = mode === 'parallel' ? result.agentsUsed.length : minimumCalls;
+    expect(expectedCalls).toBeGreaterThanOrEqual(minimumCalls);
+    await expect(page.locator('#fm-agents')).toHaveText(String(result.agentsUsed.length));
+    for (const agent of result.agentsUsed) await expect(page.locator('#f-trace')).toContainText(agent);
     await expect.poll(() => readProviderUsage(avatar, endpoint), { timeout: 20000 }).toEqual({
-      calls: minimumCalls, settled: minimumCalls, units: result.totalTokensUsed, receipts: minimumCalls,
+      calls: expectedCalls, settled: expectedCalls, units: result.totalTokensUsed, receipts: expectedCalls,
     });
     expect(hostedAttempts).toEqual([]);
   });
