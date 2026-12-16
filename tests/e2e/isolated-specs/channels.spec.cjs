@@ -64,6 +64,27 @@ test('creates and reads back a Channels grant, reports an unavailable adapter, a
   await observePendingAction(page, '/web6/v1/channels/bindings',
     page.getByRole('button', { name: 'My linked chats', exact: true }),
     () => expect(stage).toHaveText('Loading linked chats…'));
-  await expect(page.locator('#ch-list')).toContainText('No linked chats yet.');
+  const list = page.locator('#ch-list');
+  await expect(list).toContainText('No linked chats yet.');
+
+  const token = page.getByLabel('WEB4 session token');
+  const bindingsPath = '/web6/v1/channels/bindings';
+  const showBindings = page.getByRole('button', { name: 'My linked chats', exact: true });
+  for (const path of [bindingsPath, '/web6/v1/models', '/web6/v1/reasoning-network/agents']) {
+    expectedNetworkFailures.add('http://127.0.0.1:4176' + path);
+  }
+  await token.fill('invalid-session-token');
+  await token.press('Tab');
+  await observePendingAction(page, bindingsPath, showBindings, async () => {
+    await expect(stage).toHaveText('Loading linked chats…');
+    await token.fill(avatar.jwt);
+    await token.press('Tab');
+  }, 401);
+  await expect(page.locator('#ch-sb')).toBeHidden();
+  await expect(list).toBeEmpty();
+  await expect(retry).toBeHidden();
+  await observePendingAction(page, bindingsPath, showBindings,
+    () => expect(stage).toHaveText('Loading linked chats…'));
+  await expect(list).toContainText('No linked chats yet.');
   expect(hostedAttempts).toEqual([]);
 });

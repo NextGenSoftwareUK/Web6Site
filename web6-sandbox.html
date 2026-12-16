@@ -1897,13 +1897,14 @@ window.createLinkCode = async () => {
 };
 
 window.listBindings = async () => {
+  const revision = avatarRevision;
   const list = document.getElementById('ch-list');
   list.replaceChildren();
   sb('ch-sb','ch-sbt','Loading linked chats…');
   try {
     const headers = hdrs();
     const { result: bindings } = await apiJson(`${BASE}/v1/channels/bindings`, { headers });
-    if (currentBearer() !== headers.Authorization) return;
+    if (revision !== avatarRevision) return;
     if (!Array.isArray(bindings)) throw new Error('WEB6 did not return a list of linked chats.');
 
     list.innerHTML = bindings.length ? bindings.map(binding => {
@@ -1912,7 +1913,11 @@ window.listBindings = async () => {
       return `<div class="row-item">${esc(binding.channel)} · ${esc(binding.externalUserId)} · binding <b>${esc(binding.bindingId)}</b> · ${esc(turns)} remembered exchanges${memory}</div>`;
     }).join('') : '<div class="row-item">No linked chats yet.</div>';
     sb('ch-sb','ch-sbt','Linked chats loaded.','ok');
-  } catch (error) { sb('ch-sb','ch-sbt','Error: ' + error.message,'err'); throw error; }
+  } catch (error) {
+    if (revision !== avatarRevision) return;
+    sb('ch-sb','ch-sbt','Error: ' + error.message,'err');
+    throw error;
+  }
 };
 
 const scheduleList = document.getElementById('s-list');
