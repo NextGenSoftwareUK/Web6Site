@@ -653,7 +653,8 @@ const { isError, message, result } = await web6.fahrnSolve.solve({
   problem: 'Outline a zero-downtime schema migration in five steps.',
   taskType: 'architecture',
   mode: 'Parallel',
-  maxTotalTokens: 8000,
+  maxTokensPerAgent: 160,
+  maxTotalTokens: 12000,
   maxCostUsd: 0.50,
 });
 

@@ -1,9 +1,36 @@
 'use strict';
 
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
+const { stripVTControlCharacters } = require('node:util');
 const { test, expect } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, registerAgent, signIn } = require('../isolated-fixtures.cjs');
+
+test('runs the published FAHRN npm example against WEB6', async ({ page }) => {
+  test.setTimeout(200000);
+  const avatar = await createAvatar();
+  await registerAgent(avatar, 'track10-sdk-' + randomUUID(), { architecture: 0.99 });
+  await registerAgent(avatar, 'track10-sdk-' + randomUUID(), { architecture: 0.98 });
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'npm Usage' }).click();
+  const source = await page.locator('[data-npm-example="fahrn"]').textContent();
+  const isolated = source.replace('https://dev.api.web6.oasisomniverse.one', 'http://127.0.0.1:18081');
+  expect(isolated).not.toBe(source);
+  const result = spawnSync(process.execPath, ['--input-type=module', '-'], {
+    input: isolated,
+    env: { ...process.env, OASIS_WEB4_JWT: avatar.jwt },
+    encoding: 'utf8',
+    timeout: 170000,
+  });
+  expect(result.error?.code).toBeUndefined();
+  const reason = result.stderr.split(/\r?\n/).find(line => /^(\w*Error|TypeError):/.test(line))
+    ?.replaceAll(avatar.jwt, '[JWT]').replace(/eyJ[\w.-]+/g, '[JWT]').slice(0, 180);
+  expect(result.status, 'Published FAHRN SDK example exits successfully' + (reason ? ' (' + reason + ')' : '')).toBe(0);
+  const [answer, trace] = stripVTControlCharacters(result.stdout).split('Agents used:');
+  expect(answer.trim()).not.toBe('');
+  expect(trace).toMatch(/track10-sdk-[0-9a-f-]{36}/i);
+  expect(trace).toMatch(/BRAID graph reused: (true|false)/);
+});
 
 function readProviderUsage(avatar, endpoint) {
   const filter = { UserId: avatar.id, Endpoint: endpoint, MeterCategory: 'ai.tokens' };
