@@ -1,23 +1,14 @@
 'use strict';
 
-const { execFileSync } = require('node:child_process');
 const { test, expect } = require('../fixtures.cjs');
-const { createAvatar, observePendingAction, signIn } = require('../isolated-fixtures.cjs');
+const { createAvatar, grantIsolatedPlan, observePendingAction, signIn } = require('../isolated-fixtures.cjs');
 
 test('reports an expired allowance and retries after WEB4 restores the free plan', async ({ page, expectedNetworkFailures }) => {
   const avatar = await createAvatar();
   const hostedAttempts = await signIn(page, avatar);
   await page.getByRole('tab', { name: 'Memory Hierarchy', exact: true }).click();
 
-  const grantPlan = (action) => {
-    const api = '/app/NextGenSoftware.OASIS.API.ONODE.WebAPI';
-    const output = execFileSync('docker', ['exec', 'web6-track10-web4', 'dotnet', 'exec',
-      '--runtimeconfig', api + '.runtimeconfig.json', '--depsfile', api + '.deps.json',
-      '/app/Track10AllowanceFixture.dll', avatar.id, action], { encoding: 'utf8', timeout: 15000 });
-    return JSON.parse(output.trim().split(/\r?\n/).at(-1)).expiresUtc;
-  };
-
-  const expiry = grantPlan('expire');
+  const expiry = grantIsolatedPlan(avatar.id, 'expire');
   expect(Number.isFinite(Date.parse(expiry))).toBe(true);
   await expect.poll(() => Date.now() > Date.parse(expiry), { timeout: 15000 }).toBe(true);
 
@@ -40,7 +31,7 @@ test('reports an expired allowance and retries after WEB4 restores the free plan
 
   const retry = page.getByRole('button', { name: 'Retry', exact: true });
   await expect(retry).toBeVisible();
-  grantPlan('restore');
+  grantIsolatedPlan(avatar.id, 'restore');
   const recovery = page.waitForResponse(response => new URL(response.url()).pathname === path);
   const confirmed = page.waitForEvent('dialog').then(dialog => dialog.accept());
   await Promise.all([retry.click(), confirmed]);

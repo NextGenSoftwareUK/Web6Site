@@ -39,6 +39,14 @@ async function createAvatar(){
   return { id: avatar.result.result.id, username, password, jwt };
 }
 
+function grantIsolatedPlan(avatarId, action) {
+  const api = '/app/NextGenSoftware.OASIS.API.ONODE.WebAPI';
+  const output = execFileSync('docker', ['exec', 'web6-track10-web4', 'dotnet', 'exec',
+    '--runtimeconfig', api + '.runtimeconfig.json', '--depsfile', api + '.deps.json',
+    '/app/Track10AllowanceFixture.dll', avatarId, action], { encoding: 'utf8', timeout: 15000 });
+  return JSON.parse(output.trim().split(/\r?\n/).at(-1)).expiresUtc;
+}
+
 async function observePendingAction(page, endpoint, button, expectStage, expectedStatus = 200) {
   let release;
   const pending = new Promise(resolve => { release = resolve; });
@@ -127,4 +135,4 @@ async function describeHttpFailure(response) {
   }
 }
 
-module.exports = { createAvatar, describeHttpFailure, observePendingAction, readIsolatedMongo, registerAgent, signIn, web4 };
+module.exports = { createAvatar, describeHttpFailure, grantIsolatedPlan, observePendingAction, readIsolatedMongo, registerAgent, signIn, web4 };

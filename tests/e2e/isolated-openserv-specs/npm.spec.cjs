@@ -3,23 +3,18 @@
 const { spawnSync } = require('node:child_process');
 const { stripVTControlCharacters } = require('node:util');
 const { test, expect } = require('../fixtures.cjs');
-const { createAvatar, readIsolatedMongo, web4 } = require('../isolated-fixtures.cjs');
+const { createAvatar, grantIsolatedPlan, readIsolatedMongo, web4 } = require('../isolated-fixtures.cjs');
 
 test('executes the complete published OpenServ npm example and verifies its settled receipt', async ({ page }) => {
   test.setTimeout(180000);
   expect(process.env.TRACK10_OPENSERV_TEST_PROVISIONED === '1', 'The isolated WEB6 fixture has an approved OpenServ test account').toBe(true);
-  const administrator = process.env.TRACK10_WEB4_SUBSCRIPTION_ADMIN_JWT;
-  expect(Boolean(administrator), 'The isolated WEB4 subscription administrator is configured').toBe(true);
-
   const avatar = await createAvatar();
-  const grant = await web4('/api/subscription/admin/plan-grant', {
-    userId: avatar.id,
-    planId: 'bronze',
-    reason: 'Track 10 disposable OpenServ test account',
-    expiresAtUtc: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
-  }, administrator);
-  expect(grant.result).toMatchObject({ userId: avatar.id, planId: 'bronze', status: 'active' });
-  expect(grant.result.stripeSubscriptionId ?? null).toBeNull();
+  const expiry = grantIsolatedPlan(avatar.id, 'openserv-bronze');
+  expect(Date.parse(expiry)).toBeGreaterThan(Date.now());
+  const subscriptions = await web4('/api/subscription/subscriptions/me', undefined, avatar.jwt);
+  const bronze = (subscriptions.result ?? subscriptions).find(s => s.planId === 'bronze');
+  expect(bronze).toMatchObject({ status: 'active' });
+  expect(bronze.stripeSubscriptionId ?? null).toBeNull();
 
   await page.goto('/');
   await page.getByRole('tab', { name: 'npm Usage' }).click();
