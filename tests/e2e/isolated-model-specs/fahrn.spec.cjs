@@ -212,3 +212,34 @@ test('reports budget failure when no decomposed agent can produce a usable plan'
   expect(rejection.message).toContain('FAHRN_BUDGET_EXCEEDED');
   expect(readProviderUsage(avatar, '/v1/reasoning-network/dispatch')).toEqual({ calls: 0, settled: 0, units: 0, receipts: 0 });
 });
+
+test('requires a real voting quorum and records separate agreeing ballots', async () => {
+  test.setTimeout(190000);
+  const avatar = await createAvatar();
+  const taskType = 'track10_voting_' + randomUUID();
+  const agents = [];
+  for (const score of [0.99, 0.98, 0.97]) {
+    agents.push(await registerAgent(avatar, 'track10-vote-' + randomUUID(), { [taskType]: score }));
+  }
+  const endpoint = '/v1/reasoning-network/dispatch';
+  const args = {
+    problem: 'What is 18 plus 7? Reply with only the number, no explanation or punctuation.',
+    taskType, mode: 'voting', votingStrategy: 'unanimous', minVotingAgents: 3,
+    maxTokensPerAgent: 32, maxTotalTokens: 12000, maxCostUsd: 0,
+  };
+  const insufficient = await dispatch(avatar, { ...args, eligibleAgentIds: agents.slice(0, 2) });
+  expect(insufficient.status).toBe(400);
+  expect((await insufficient.json()).message).toContain('FAHRN_VOTE_NO_QUORUM');
+  expect(readProviderUsage(avatar, endpoint)).toEqual({ calls: 0, settled: 0, units: 0, receipts: 0 });
+
+  const response = await dispatch(avatar, { ...args, eligibleAgentIds: agents });
+  const data = await response.json();
+  const code = String(data.message ?? '').match(/FAHRN_VOTE_[A-Z_]+/)?.[0];
+  expect(response.status, code ?? 'Voting dispatch').toBe(200);
+  const result = data.result;
+  expect(result.finalAnswer.trim()).toBe('25');
+  expect(result.winningAgentId).toBe(agents[0]);
+  expect(result.agentPlans.map(plan => plan.plan.trim())).toEqual(['25', '25', '25']);
+  await expect.poll(() => readProviderUsage(avatar, endpoint), { timeout: 20000 })
+    .toEqual({ calls: 3, settled: 3, units: result.tokensUsedTotal, receipts: 3 });
+});
