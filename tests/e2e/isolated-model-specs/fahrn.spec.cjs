@@ -366,6 +366,37 @@ test('runs Decomposed from the browser and displays the three completed answers'
   expect(hostedAttempts).toEqual([]);
 });
 
+for (const [mode, taskType, minimumCalls] of [['parallel', 'architecture', 2], ['debate', 'reasoning', 3]]) {
+  test(`runs explicit ${mode} from the browser and displays the settled answer`, async ({ page }) => {
+    test.setTimeout(250000);
+    page.setDefaultTimeout(205000);
+    const avatar = await createAvatar();
+    for (const score of [0.99, 0.98, 0.97].slice(0, minimumCalls)) {
+      await registerAgent(avatar, 'track10-mode-' + randomUUID(), { [taskType]: score });
+    }
+    const hostedAttempts = await signIn(page, avatar);
+    await page.getByRole('tab', { name: 'FAHRN + OpenServ' }).click();
+    await page.getByLabel('Dispatch Mode').selectOption(mode);
+    await page.locator('#panel-fahrn').getByLabel('Task Type').selectOption(taskType);
+    const problem = 'What is 18 plus 7? Give the number and one supporting equation.';
+    await page.getByLabel('Problem').fill(problem);
+    const endpoint = '/v1/fahrn/solve';
+    const response = await observePendingAction(page, '/web6' + endpoint,
+      page.getByRole('button', { name: 'Solve Now' }),
+      () => expect(page.locator('#f-sbt')).toContainText('mode=' + mode));
+    expect(response.request().postDataJSON()).toMatchObject({ mode, taskType, problem });
+    const { result } = await response.json();
+    expect(result.modeUsed.toLowerCase()).toBe(mode);
+    expect(result.answer).toMatch(/\b25\b/);
+    await expect(page.locator('#f-out')).toHaveText(result.answer);
+    await expect(page.locator('#fm-mode')).toHaveText(new RegExp('^' + mode + '$', 'i'));
+    await expect.poll(() => readProviderUsage(avatar, endpoint), { timeout: 20000 }).toEqual({
+      calls: minimumCalls, settled: minimumCalls, units: result.totalTokensUsed, receipts: minimumCalls,
+    });
+    expect(hostedAttempts).toEqual([]);
+  });
+}
+
 test('runs Voting from the browser and displays the settled consensus', async ({ page }) => {
   test.setTimeout(250000);
   page.setDefaultTimeout(205000);

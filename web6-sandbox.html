@@ -1269,7 +1269,9 @@ window.fSolve = async () => {
   document.getElementById('f-out').classList.remove('show');
   document.getElementById('f-trace').classList.remove('show');
   try {
-    const args = { problem, taskType, mode, maxTotalTokens: 8000, maxTokensPerAgent: 1200, maxCostUsd: 1.0, budgetExceededBehaviour: 'best_so_far' };
+    // Debate budgets for a proposer, a critic and a final judge.
+    const maxTotalTokens = mode === 'debate' ? 12000 : 8000;
+    const args = { problem, taskType, mode, maxTotalTokens, maxTokensPerAgent: 1200, maxCostUsd: 1.0, budgetExceededBehaviour: 'best_so_far' };
     const response = await apiJson(`${BASE}/v1/fahrn/solve`, { method: 'POST', headers: hdrs(), body: JSON.stringify(args) });
     if (!response.result) throw new Error(response.message || 'FAHRN solve returned no result.');
     const result = response.result;
