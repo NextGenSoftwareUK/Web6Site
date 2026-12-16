@@ -73,3 +73,27 @@ test('Retry preserves a newer draft and refuses a turn after conversation reset'
   await expect(input).toHaveValue('Keep this newer draft');
   expect(requests).toEqual([]);
 });
+test('rejects malformed remote MCP settings before starting an agent run', async ({ page }) => {
+  const backendCalls = [];
+  page.on('request', request => {
+    if (new URL(request.url()).hostname === 'dev.api.web6.oasisomniverse.one') backendCalls.push(request.method());
+  });
+  await page.goto('/web6-sandbox.html');
+  await page.getByRole('tab', { name: 'Agent Chat' }).click();
+  await page.getByLabel('Chat mode').selectOption('agent');
+  const server = page.getByLabel('Remote MCP server (optional)');
+  const input = page.getByRole('textbox', { name: 'Message your WEB6 agent' });
+  const send = page.getByRole('button', { name: 'Send', exact: true });
+  const status = page.locator('#sandbox-wait-message');
+  for (const [value, guidance] of [
+    ['example=', 'Enter a remote MCP server in the form'],
+    ['example=http://example.invalid/mcp', 'Use an HTTPS MCP URL'],
+  ]) {
+    await server.fill(value);
+    await input.fill('Check the configured tool.');
+    await send.click();
+    await expect(status).toContainText(guidance);
+    await expect(send).toBeEnabled();
+  }
+  expect(backendCalls).toEqual([]);
+});

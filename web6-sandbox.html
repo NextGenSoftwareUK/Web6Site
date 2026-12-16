@@ -1666,6 +1666,20 @@ async function sendChatTurn(turn) {
   reset.disabled = chatMode.disabled = true;
   let streamedAnswer;
   try {
+    let mcpServer;
+    if (turn.mode === 'agent' && turn.mcp) {
+      const separator = turn.mcp.indexOf('=');
+      const name = turn.mcp.slice(0, separator).trim();
+      const address = turn.mcp.slice(separator + 1).trim();
+      const formatError = 'Enter a remote MCP server in the form name=https://server/mcp.';
+      if (separator < 1 || !name) throw new Error(formatError);
+      let url;
+      try { url = new URL(address); }
+      catch { throw new Error(formatError); }
+      if (url.protocol !== 'https:' || url.username || url.password || url.hash)
+        throw new Error('Use an HTTPS MCP URL without credentials or a fragment.');
+      mcpServer = { name, url: url.href };
+    }
     if (!turn.bearer) throw new Error('Sign in with your OASIS avatar first (top of the page).');
     if (turn.mode === 'stream') {
       streamedAnswer = chatBubble('agent', '');
@@ -1684,11 +1698,7 @@ async function sendChatTurn(turn) {
       if (!currentChatTurn(turn)) throw new Error('The conversation or signed-in account changed.');
     }
     if (agent) body.agentHolonId = agent;
-    if (turn.mcp) {
-      const eq = turn.mcp.indexOf('=');
-      if (eq <= 0) throw new Error('MCP server must be name=https://server/mcp');
-      body.mcpServers = [{ name: turn.mcp.slice(0, eq), url: turn.mcp.slice(eq + 1) }];
-    }
+    if (mcpServer) body.mcpServers = [mcpServer];
     sb('c-sb','c-sbt','Agent is working — model steps and tools run server-side…');
     let d;
     try {
