@@ -374,6 +374,21 @@ for (const [mode, taskType, minimumCalls] of [['parallel', 'architecture', 2], [
     for (const score of [0.99, 0.98, 0.97].slice(0, minimumCalls)) {
       await registerAgent(avatar, 'track10-mode-' + randomUUID(), { [taskType]: score });
     }
+    let existingGraphId;
+    if (mode === 'parallel') {
+      const url = 'http://127.0.0.1:18081/v1/holonic-braid/graph/' + taskType;
+      const headers = { Authorization: 'Bearer ' + avatar.jwt };
+      const stored = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(10000) });
+      const graph = stored.status === 404 ? await fetch(url, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
+        body: JSON.stringify({ mermaidDiagram: 'graph TD\nA[Review schema] --> B[Apply migration]', generatedByModel: 'Track 10 fixture' }),
+        redirect: 'error', signal: AbortSignal.timeout(10000),
+      }) : stored;
+      expect(graph.status).toBe(200);
+      existingGraphId = (await graph.json()).result.id;
+      expect(existingGraphId).toMatch(/^[0-9a-f-]{36}$/i);
+    }
     const hostedAttempts = await signIn(page, avatar);
     await page.getByRole('tab', { name: 'FAHRN + OpenServ' }).click();
     await page.getByLabel('Dispatch Mode').selectOption(mode);
@@ -388,6 +403,7 @@ for (const [mode, taskType, minimumCalls] of [['parallel', 'architecture', 2], [
     const { result } = await response.json();
     expect(result.modeUsed.toLowerCase()).toBe(mode);
     expect(result.answer).toMatch(/\b25\b/);
+    if (mode === 'parallel') expect(result).toMatchObject({ braidGraphId: existingGraphId, braidGraphWasReused: true });
     await expect(page.locator('#f-out')).toHaveText(result.answer);
     await expect(page.locator('#fm-mode')).toHaveText(new RegExp('^' + mode + '$', 'i'));
     await expect.poll(() => readProviderUsage(avatar, endpoint), { timeout: 20000 }).toEqual({
