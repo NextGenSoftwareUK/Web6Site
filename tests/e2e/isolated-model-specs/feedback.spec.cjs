@@ -11,9 +11,14 @@ test('records both feedback choices and verifies the saved SkillOpt rollouts', a
   const publisher = await createAvatar();
   const agentName = 'track10-agent-' + randomUUID();
   const agentId = await registerAgent(publisher, agentName);
+  const catalogueResponse = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/web6/v1/models' && response.ok());
   const hostedAttempts = await signIn(page, avatar);
   await page.getByRole('tab', { name: 'Agent Chat', exact: true }).click();
   await page.getByLabel('Chat mode').selectOption('agent');
+  const catalogue = await (await catalogueResponse).json();
+  expect(catalogue.models.length).toBeGreaterThan(60);
+  await expect(page.locator('#c-model option')).toHaveCount(catalogue.models.length + 1);
   await page.getByLabel('Holonic Memory', { exact: false }).uncheck();
   await page.getByLabel('Agent (SkillOpt skill)').selectOption(agentId);
   const category = 'track10_feedback';
