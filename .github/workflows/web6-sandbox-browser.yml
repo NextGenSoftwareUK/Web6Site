@@ -1,6 +1,7 @@
 name: WEB6 sandbox browser
 
 on:
+  workflow_dispatch:
   push:
     branches: [main, 'work/nova-track10']
     paths:
@@ -24,6 +25,8 @@ jobs:
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      FULL_BROWSER_MATRIX: ${{ github.event_name != 'push' || github.ref_name != 'work/nova-track10' }}
     defaults:
       run:
         working-directory: tests/e2e
@@ -34,11 +37,20 @@ jobs:
           node-version: '24'
       - run: python check-sandbox-syntax.py
       - run: npm ci
-      - run: npx --no-install playwright install --with-deps chromium firefox webkit
+      - run: |
+          engines=(chromium)
+          if [[ "$FULL_BROWSER_MATRIX" == true ]]; then engines+=(firefox webkit); fi
+          npx --no-install playwright install --with-deps "${engines[@]}"
       - id: browser_tests
-        run: npm test
+        run: |
+          if [[ "$FULL_BROWSER_MATRIX" == true ]]; then
+            npm test
+          else
+            echo "Functional checkpoint on desktop Chromium. The full visual matrix runs on pull requests, main, or manual dispatch." >> "$GITHUB_STEP_SUMMARY"
+            npm test -- --project=chromium-desktop --grep-invert 'checks layout and axe on|each tab opens and matches its approved screenshot'
+          fi
       - name: Create a single failure review page
-        if: failure() && steps.browser_tests.outcome == 'failure'
+        if: failure() && env.FULL_BROWSER_MATRIX == 'true' && steps.browser_tests.outcome == 'failure'
         run: node review-gallery.cjs --failure-candidates
       - uses: actions/upload-artifact@v4
         id: browser_diagnostics
@@ -49,9 +61,10 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Verify the committed review gallery
+        if: env.FULL_BROWSER_MATRIX == 'true'
         run: node review-gallery.cjs --check
       - name: Link the review gallery
-        if: always()
+        if: always() && env.FULL_BROWSER_MATRIX == 'true'
         env:
           DIAGNOSTICS_URL: ${{ steps.browser_diagnostics.outputs.artifact-url }}
         run: |
