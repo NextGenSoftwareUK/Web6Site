@@ -8,13 +8,16 @@ test('shows a real WEB6 rate limit and recovers through Retry', async ({ page, e
   await page.getByRole('tab', { name: 'Platform', exact: true }).click();
   const endpoint = '/web6/v1/health';
   expectedNetworkFailures.add('http://127.0.0.1:4176' + endpoint);
-  const statuses = await page.evaluate(async path => {
-    return Promise.all(Array.from({ length: 12 }, async () => (await fetch(path)).status));
-  }, endpoint);
-  expect(statuses).toContain(429);
   const runReadiness = page.getByRole('button', { name: 'Run Readiness Check' });
   await observePendingAction(page, endpoint, runReadiness,
-    () => expect(page.locator('#p-sbt')).toHaveText('Checking WEB6 availability…'), 429);
+    async () => {
+      await expect(page.locator('#p-sbt')).toHaveText('Checking WEB6 availability…');
+      // Saturate the real loopback limiter immediately before releasing the browser request.
+      // APIRequestContext bypasses the page route that is holding that single request.
+      const responses = await Promise.all(Array.from({ length: 12 }, () =>
+        page.request.get('http://127.0.0.1:4176' + endpoint)));
+      expect(responses.map(response => response.status())).toContain(429);
+    }, 429);
   await expect(runReadiness).toBeEnabled();
   await expect(page.locator('#sandbox-wait-message')).toContainText('Readiness check failed for: health');
   const report = JSON.parse(await page.locator('#p-out').textContent());

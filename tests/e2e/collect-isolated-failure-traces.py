@@ -10,7 +10,7 @@ TRACE_FILES = re.compile(r"(?:test|[0-9]+-trace)\.trace")
 IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_.:@-]{0,83}")
 ACTION = re.compile(r"^(?:page|locator|browserContext|frame|expect)\.[A-Za-z][A-Za-z0-9]{0,60}(?=\(|\s|$)")
 SOURCE = re.compile(r"[a-zA-Z0-9._-]+\.(?:cjs|js|ts)")
-REPORT = re.compile(r"(?:results|(?:model|embedding|telegram|openserv|code-sandbox|rate-limit)-results)\.json")
+REPORT = re.compile(r"(?:results|(?:model(?:-(?:chromium|firefox|webkit)-(?:desktop|tablet|phone))?|embedding|telegram|openserv|code-sandbox|rate-limit)-results)\.json")
 PROJECT = re.compile(r"(?:chromium|firefox|webkit)-(?:desktop|tablet|phone)")
 STATUSES = {"passed", "failed", "timedOut", "skipped", "interrupted"}
 TIMES = ("wallTime", "monotonicTime", "startTime", "endTime")
