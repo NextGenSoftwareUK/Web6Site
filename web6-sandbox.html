@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="./web6-sandbox-spacing.css">
 <style>
 :root {
-  --minimum-copy-size:0px;
+  --minimum-copy-size:14px;
   --gold:#fdd835; --gold-dim:rgba(253,216,53,.14);
   --cyan:#00e5ff; --cyan-dim:rgba(0,229,255,.14);
   --green:#00e676; --red:#ff5252;
@@ -19,7 +19,7 @@
   --text:#a8bfd8; --textb:#d0e4ff; --head:#ffffff;
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;color-scheme:dark}
 body{background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;font-size:max(15px,var(--minimum-copy-size));line-height:1.6;overflow-x:hidden}
 
 nav{flex-wrap:wrap;gap:var(--space-8);padding:var(--space-12) var(--space-32);display:flex;align-items:center;justify-content:space-between;background:rgba(3,7,20,.93);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
@@ -38,6 +38,10 @@ nav{flex-wrap:wrap;gap:var(--space-8);padding:var(--space-12) var(--space-32);di
 .auth-card label{font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));letter-spacing:.14em;color:var(--gold);white-space:nowrap}
 .auth-card input{flex:1;min-width:220px;background:rgba(0,0,0,.45);border:1px solid rgba(253,216,53,.22);border-radius:6px;color:var(--textb);font-family:'Share Tech Mono',monospace;font-size:max(11px,var(--minimum-copy-size));outline:none}
 .auth-card input:focus{border-color:rgba(253,216,53,.55)}
+.auth-signin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:var(--space-8);width:100%;align-items:center}
+.auth-signin label{grid-column:1/-1}
+.auth-signin input{min-width:0;width:100%}
+.auth-card #jwt{flex-basis:100%;width:100%}
 .auth-note{flex-basis:100%;font-size:max(12px,var(--minimum-copy-size));color:var(--text)}.auth-note a{color:var(--cyan);text-decoration:none}
 
 .tabs-row{max-width:900px;width:calc(100% - var(--space-24) - var(--space-32));margin:0 auto;border-bottom:1px solid var(--border)}
@@ -141,6 +145,13 @@ button, input, select, textarea, a {
   min-inline-size:44px;min-block-size:44px;line-height:1.4;
 }
 button,input:not([type=checkbox]),select,textarea{padding:var(--space-12);max-inline-size:100%}
+select,.fl select{
+  appearance:none;-webkit-appearance:none;background-color:var(--card2);color:var(--textb);
+  background-image:linear-gradient(45deg,transparent 50%,var(--textb) 50%),linear-gradient(135deg,var(--textb) 50%,transparent 50%);
+  background-position:calc(100% - var(--space-16) - var(--space-4)) 50%,calc(100% - var(--space-16)) 50%;
+  background-size:var(--space-4) var(--space-4);background-repeat:no-repeat;padding-inline-end:var(--space-32)
+}
+@media(forced-colors:active){select,.fl select{appearance:auto;-webkit-appearance:auto;background-image:none;padding-inline-end:var(--space-12)}}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{
   outline:2px solid var(--cyan);outline-offset:var(--space-4)
 }
@@ -155,9 +166,10 @@ nav{padding-inline:var(--space-16)}
 .auth-note a{margin-inline:var(--space-8)}
 @media(max-width:620px){
   :root{--minimum-copy-size:16px}
-  .hero{padding:var(--space-48) var(--space-16) var(--space-24)}
+  .hero{padding:var(--space-32) var(--space-16) var(--space-24)}
   .auth-card{align-items:stretch;flex-direction:column}
   .auth-card label{white-space:normal}
+  .auth-signin{grid-template-columns:1fr}
   .cards,.tabs,.brow{min-width:0}
   .cline,.hn,.ai{flex-wrap:wrap;gap:var(--space-8)}
   .cmp th,.cmp td{padding:var(--space-4);overflow-wrap:anywhere}
@@ -181,7 +193,9 @@ nav{padding-inline:var(--space-16)}
 .rate{margin-top:var(--space-8);display:flex;gap:var(--space-8);align-items:center;font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));color:var(--text)}
 .rate button{background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--textb);cursor:pointer;}
 .chat-input{display:flex;gap:var(--space-8);margin-top:var(--space-12)}
-.chat-input textarea{flex:1;background:rgba(0,0,0,.42);border:1px solid rgba(253,216,53,.2);border-radius:8px;color:var(--textb);font-size:max(14px,var(--minimum-copy-size));min-height:46px;resize:vertical}
+.chat-input textarea{flex:1;min-width:0;background:rgba(0,0,0,.42);border:1px solid rgba(253,216,53,.2);border-radius:8px;color:var(--textb);font-size:max(14px,var(--minimum-copy-size));resize:vertical}
+.chat-input-help{margin-top:var(--space-8);font-size:max(14px,var(--minimum-copy-size));color:var(--text)}
+@media(max-width:620px){.chat-log{height:clamp(220px,44vh,360px)}}
 .toggle{display:flex;align-items:center;gap:var(--space-8);font-family:'Share Tech Mono',monospace;font-size:max(11px,var(--minimum-copy-size));color:var(--textb);margin-bottom:var(--space-12);cursor:pointer}
 .toggle input{accent-color:var(--gold)}
 .side-note{font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));color:var(--text);line-height:1.6}
@@ -215,10 +229,12 @@ nav{padding-inline:var(--space-16)}
 
 <div class="auth-card" style="max-width:900px">
   <p class="sandbox-cold-start"><strong>First call after idle may take longer.</strong> WEB4 may need to wake up to sign you in, and WEB6 may need to start before it can contact a model or load your data. The browser allows up to five minutes per request and shows elapsed time as it waits.</p>
-  <label>Sign in with your OASIS avatar</label>
-  <input type="text" id="auth-user" aria-label="Username or email" autocomplete="username" placeholder="Username or email">
-  <input type="password" id="auth-pass" aria-label="Password" autocomplete="current-password" placeholder="Password">
-  <button class="btn bg" id="auth-btn" onclick="signIn()">Sign in</button>
+  <div class="auth-signin">
+    <label>Sign in with your OASIS avatar</label>
+    <input type="text" id="auth-user" aria-label="Username or email" autocomplete="username" placeholder="Username or email">
+    <input type="password" id="auth-pass" aria-label="Password" autocomplete="current-password" placeholder="Password">
+    <button class="btn bg" id="auth-btn" onclick="signIn()">Sign in</button>
+  </div>
   <input type="password" id="jwt" aria-label="WEB4 session token" autocomplete="off" placeholder="…or paste a WEB4 JWT">
   <div class="auth-note" id="auth-note">Your credentials go only to <code>dev.api.web4.oasisomniverse.one</code> to sign in; the returned JWT is sent only to <code>dev.api.web6.oasisomniverse.one</code>. WEB6 calls use the signed-in avatar’s allowance. No account? <a href="https://oportal.oasisomniverse.one/signup" style="color:var(--cyan)">Create one free</a>.</div>
   <div class="auth-note" id="auth-feedback" role="status"></div>
@@ -252,9 +268,10 @@ nav{padding-inline:var(--space-16)}
             <div class="msg sys">Ask a question to stream a reply. Select Agent with tools to use the code sandbox or memory.</div>
           </div>
           <div class="chat-input">
-            <textarea id="c-in" aria-label="Message your WEB6 agent" placeholder="Message your WEB6 agent… (Enter to send, Shift+Enter for a new line)"></textarea>
+            <textarea id="c-in" aria-label="Message your WEB6 agent" aria-describedby="c-in-help" placeholder="Message your WEB6 agent…" rows="2"></textarea>
             <button class="btn bg" id="c-send" onclick="agentSend()">Send</button>
           </div>
+          <p class="chat-input-help" id="c-in-help">Enter sends. Shift+Enter adds a line.</p>
           <div class="sb hide" id="c-sb" style="margin-top:var(--space-12)"><span class="dot pulse"></span><span id="c-sbt" role="status"></span></div>
         </div>
         <div>

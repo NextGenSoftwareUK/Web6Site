@@ -55,6 +55,22 @@ for (const screen of ['Header', ...screens]) {
             problems.push(name(element) + ' is vertically clipped by ' + name(parent) + '.');
           }
         }
+        if (element.tagName === 'SELECT' && !matchMedia('(forced-colors: active)').matches) {
+          const style = getComputedStyle(element);
+          const luminance = color => {
+            const channels = color.match(/[\d.]+/g)?.slice(0, 3).map(Number);
+            if (!channels || channels.length !== 3) return null;
+            const srgb = channels.map(channel => channel / 255).map(channel =>
+              channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+            return srgb[0] * 0.2126 + srgb[1] * 0.7152 + srgb[2] * 0.0722;
+          };
+          const foreground = luminance(style.color), background = luminance(style.backgroundColor);
+          const contrast = foreground === null || background === null ? 0 :
+            (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+          if (style.appearance !== 'none' || contrast < 4.5) {
+            problems.push(name(element) + ' does not have a predictable, readable select appearance.');
+          }
+        }
         if (element.matches('a[href], button') && element.scrollWidth > element.clientWidth + 1) {
           problems.push(name(element) + ' has text overflowing its interactive target.');
         }
