@@ -36,13 +36,12 @@ test('executes code in the isolated Judge0 sandbox and settles provider-measured
   test.setTimeout(200000);
   const sandboxUrl = execFileSync('docker', ['exec', 'web6-track10-web6', 'printenv', 'JUDGE0_BASE_URL'],
     { encoding: 'utf8', timeout: 10000 }).trim();
-  const network = process.env.TRACK10_JUDGE0_EGRESS_NETWORK;
-  if (network) {
-    expect(network).toBe('web6-track10-judge0-egress');
-    expect(sandboxUrl).toBe(process.env.TRACK10_JUDGE0_TEST_URL);
-  } else {
-    expect(/^http:\/\/judge0(?::\d+)?\/?$/.test(sandboxUrl), 'WEB6 targets the isolated Judge0 service').toBe(true);
-  }
+  expect(sandboxUrl).toBe('http://judge0:2358');
+  const docker = args => execFileSync('docker', args, { encoding: 'utf8', timeout: 15000 });
+  const worker = JSON.parse(docker(['inspect', 'web6-track10-judge0-worker']))[0];
+  expect(Object.keys(worker.NetworkSettings.Networks)).toEqual(['web6-track10-judge0-private']);
+  expect(worker.Mounts.some(mount => mount.Type === 'bind')).toBe(false);
+  expect(worker.HostConfig.PortBindings ?? {}).toEqual({});
 
   const avatar = await createAvatar();
   await publishJudge0Rate(avatar.jwt);
@@ -56,16 +55,9 @@ test('executes code in the isolated Judge0 sandbox and settles provider-measured
   await page.getByRole('textbox', { name: 'Message your WEB6 agent' }).fill(
     'Call oasis_agent_code_execute now, using the python language and exactly this code: print(1000 + 729). Then report the actual stdout.');
   page.setDefaultTimeout(180000);
-  const docker = args => execFileSync('docker', args, { encoding: 'utf8', timeout: 15000 });
-  if (network) docker(['network', 'connect', network, 'web6-track10-mongo']);
-  let receipt;
-  try {
-    receipt = await observePendingAction(page, '/web6/v1/agent/run', page.getByRole('button', { name: 'Send', exact: true }),
-      () => expect(page.locator('#c-sbt')).toContainText('Agent is working'));
-    await receipt.finished();
-  } finally {
-    if (network) docker(['network', 'disconnect', network, 'web6-track10-mongo']);
-  }
+  const receipt = await observePendingAction(page, '/web6/v1/agent/run', page.getByRole('button', { name: 'Send', exact: true }),
+    () => expect(page.locator('#c-sbt')).toContainText('Agent is working'));
+  await receipt.finished();
   expect(receipt.request().postDataJSON().allowCodeExecution).toBe(true);
   const { result, isError } = await receipt.json();
   expect(isError).toBe(false);
@@ -88,9 +80,24 @@ test('executes code in the isolated Judge0 sandbox and settles provider-measured
   };
   const query = 'const rows=fixture.getCollection("subscription_usage_events").find('
     + JSON.stringify(filter) + ').toArray(); print(JSON.stringify(rows.map(row => ({'
-    + 'settled: String(row.Status).toLowerCase() === "settled", units: Number(row.Units), receipt: Boolean(row.ProviderRequestId)'
+    + 'settled: String(row.Status).toLowerCase() === "settled", units: Number(row.Units), receipt: String(row.ProviderRequestId)'
     + '}))));';
   const usage = JSON.parse(readIsolatedMongo(query));
-  expect(usage).toEqual([{ settled: true, units: execution.DurationMs, receipt: true }]);
+  expect(usage).toHaveLength(1);
+  expect(usage[0]).toMatchObject({ settled: true, units: execution.DurationMs });
+  const providerId = usage[0].receipt;
+  expect(providerId).toMatch(/^[0-9a-f-]{36}$/i);
+  // Read the real submission directly through Judge0; its authentication key remains in the provider container.
+  const providerRead = [
+    'require "json"; require "net/http";',
+    'url = URI("http://127.0.0.1:2358/submissions/" + ARGV.fetch(0) + "?base64_encoded=false&fields=status_id,stdout,wall_time");',
+    'request = Net::HTTP::Get.new(url); request["X-Auth-Token"] = ENV.fetch("AUTHN_TOKEN");',
+    'response = Net::HTTP.start(url.host, url.port, read_timeout: 5) {|http| http.request(request)};',
+    'abort "Judge0 readback failed" unless response.code == "200"; puts response.body',
+  ].join(' ');
+  const providerResult = JSON.parse(docker(['exec', 'web6-track10-judge0', 'ruby', '-e', providerRead, providerId]));
+  expect(providerResult.status_id).toBe(3);
+  expect(providerResult.stdout.trim()).toBe('1729');
+  expect(Math.max(1, Math.ceil(Number(providerResult.wall_time) * 1000))).toBe(execution.DurationMs);
   expect(hostedAttempts).toEqual([]);
 });
