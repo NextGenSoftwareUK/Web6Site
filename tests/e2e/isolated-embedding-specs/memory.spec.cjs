@@ -1,7 +1,7 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
-const { test, expect } = require('../fixtures.cjs');
+const { test, expect, expectResultLayout } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, readIsolatedMongo, signIn } = require('../isolated-fixtures.cjs');
 
 async function publishVllmRate(token, model) {
@@ -91,6 +91,7 @@ test('embeds and writes memory, then retrieves it with a different semantic quer
   expect(matches.every(match => Number.isFinite(match.score))).toBe(true);
   expect(matches[0].score).toBeGreaterThan(matches[1].score);
   await expect(page.locator('#m-out')).toContainText(value);
+  await expectResultLayout(page.locator('#m-out'));
   await expect(stage).toContainText('results for "' + question + '"');
 
   const filter = { UserId: avatar.id, ConsumingService: 'WEB6', MeterCategory: 'ai.tokens' };

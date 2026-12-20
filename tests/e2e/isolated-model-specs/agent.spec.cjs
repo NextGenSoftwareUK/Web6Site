@@ -1,7 +1,7 @@
 'use strict';
 
 const { execFileSync } = require('node:child_process');
-const { test, expect, expectWaitLayout } = require('../fixtures.cjs');
+const { test, expect, expectWaitLayout, expectResultLayout } = require('../fixtures.cjs');
 const { createAvatar, describeHttpFailure, observePendingAction, signIn } = require('../isolated-fixtures.cjs');
 
 test('runs the real memory tool and reads the saved item back from WEB6', async ({ page }) => {
@@ -54,6 +54,7 @@ test('runs the real memory tool and reads the saved item back from WEB6', async 
   expect(memoryCalls.length, 'The real agent invoked the memory tool').toBeGreaterThan(0);
   expect(memoryCalls.some(tool => !tool.isError), 'At least one recorded memory-tool receipt succeeded').toBe(true);
   await expect(page.locator('#c-log .tool-detail')).toContainText('oasis_agent_memory_record');
+  await expectResultLayout(page.locator('#c-log'));
   await expect(page.locator('#c-turns')).toHaveText('1');
   if (json.isWarning) await expect(stage).toHaveText('The answer is ready. Automatic memory or skill updates did not finish.');
   await expect(send).toBeEnabled();

@@ -3,7 +3,7 @@
 const { spawnSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { Web6Client } = require('@oasisomniverse/web6-api');
-const { test, expect } = require('../fixtures.cjs');
+const { test, expect, expectResultLayout } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, signIn } = require('../isolated-fixtures.cjs');
 
 const taskType = 'mathematics';
@@ -76,6 +76,8 @@ test('solves with the exact published BRAID graph on the offline model', async (
   });
   expect(payload.result.content).toMatch(/126/);
   await expect(panel.locator('#b-out')).toContainText('126');
+  await expectResultLayout(panel.locator('#b-mmd'));
+  await expectResultLayout(panel.locator('#b-out'));
 
   await panel.getByLabel('Task Type').selectOption('writing');
   await expect(panel.locator('#b-mmd')).toBeHidden();

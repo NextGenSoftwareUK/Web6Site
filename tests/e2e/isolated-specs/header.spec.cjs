@@ -1,7 +1,7 @@
 'use strict';
 
 const { execFileSync } = require('node:child_process');
-const { test, expect } = require('../fixtures.cjs');
+const { test, expect, expectResultLayout } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction } = require('../isolated-fixtures.cjs');
 
 test('shows login progress and retries a genuine WEB4 outage', async ({ page, expectedNetworkFailures }) => {
@@ -42,6 +42,7 @@ test('shows login progress and retries a genuine WEB4 outage', async ({ page, ex
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   expect((await retry).status()).toBe(200);
   await expect(feedback).toContainText('Signed in as');
+  await expectResultLayout(feedback);
 
   const token = page.getByLabel('WEB4 session token');
   const validToken = await token.inputValue();

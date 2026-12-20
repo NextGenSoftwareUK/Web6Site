@@ -65,4 +65,39 @@ async function expectWaitLayout(wait) {
   expect(accessibility.violations.map(issue => issue.id)).toEqual([]);
 }
 
-module.exports = { test, expect, expectWaitLayout };
+async function expectResultLayout(result) {
+  await expect(result).toBeVisible();
+  const issues = await result.evaluate(panel => {
+    const faults = [];
+    const bounds = panel.getBoundingClientRect();
+    const phone = matchMedia('(max-width:620px)').matches;
+    if (panel.scrollWidth > panel.clientWidth + 1) faults.push('Result scrolls sideways.');
+    if (bounds.left < -1 || bounds.right > document.documentElement.clientWidth + 1) {
+      faults.push('Result extends outside the viewport.');
+    }
+    const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const element = node.parentElement;
+      if (!element || !node.textContent.trim() || !element.getClientRects().length) continue;
+      const style = getComputedStyle(element);
+      if (style.visibility !== 'visible') continue;
+      const fontSize = parseFloat(style.fontSize);
+      if (phone && fontSize < 16) faults.push('Result text is smaller than 16 px on phone.');
+      if (parseFloat(style.lineHeight) + 0.05 < fontSize * 1.4) faults.push('Result text has line height under 1.4.');
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      if ([...range.getClientRects()].some(rect => rect.width > 1 &&
+          (rect.left < bounds.left - 1 || rect.right > bounds.right + 1))) {
+        faults.push('Result text is horizontally cut off.');
+      }
+    }
+    return [...new Set(faults)];
+  });
+  expect.soft(issues, 'Rendered backend result layout').toEqual([]);
+  const page = result.page();
+  await page.addScriptTag({ content: axe.source });
+  const accessibility = await result.evaluate(element => window.axe.run(element));
+  expect.soft(accessibility.violations.map(issue => issue.id), 'Rendered backend result accessibility').toEqual([]);
+}
+
+module.exports = { test, expect, expectWaitLayout, expectResultLayout };

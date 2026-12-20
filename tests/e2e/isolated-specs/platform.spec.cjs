@@ -1,6 +1,6 @@
 'use strict';
 const { execFileSync } = require('node:child_process');
-const { test, expect } = require('../fixtures.cjs');
+const { test, expect, expectResultLayout } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, signIn } = require('../isolated-fixtures.cjs');
 
 test('signs in and checks authenticated readiness through real isolated WEB4 and WEB6', async ({ page }) => {
@@ -16,6 +16,7 @@ test('signs in and checks authenticated readiness through real isolated WEB4 and
   expect(report.scope).toBe('signed-in');
   expect(report.checks.map(check => check.name)).toEqual(['health', 'models', 'providers', 'openServ', 'agents', 'usage']);
   expect(report.checks.filter(check => check.error)).toEqual([]);
+  await expectResultLayout(page.locator('#p-out'));
 
   // Exercise the token paste path separately from the sign-in button.
   const secondAvatar = await createAvatar();

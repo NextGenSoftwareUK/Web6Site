@@ -1,4 +1,4 @@
-const { test, expect, expectWaitLayout } = require('../fixtures.cjs');
+const { test, expect, expectWaitLayout, expectResultLayout } = require('../fixtures.cjs');
 
 test('runs the public readiness check against the deployed WEB6 health endpoint', async ({ page }) => {
   const healthURL = 'https://dev.api.web6.oasisomniverse.one/v1/health';
@@ -50,6 +50,7 @@ test('runs the public readiness check against the deployed WEB6 health endpoint'
     scope: 'public',
     checks: [{ name: 'health', path: '/v1/health', value: health.version }],
   });
+  await expectResultLayout(page.locator('#p-out'));
   expect(devRequests.map(request => request.url())).toEqual([healthURL]);
   expect(await devRequests[0].headerValue('authorization')).toBeNull();
 });

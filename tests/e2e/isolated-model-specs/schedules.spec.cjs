@@ -1,6 +1,6 @@
 'use strict';
 
-const { test, expect } = require('../fixtures.cjs');
+const { test, expect, expectResultLayout } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, signIn } = require('../isolated-fixtures.cjs');
 const { readSchedule } = require('../schedule-fixture.cjs');
 
@@ -56,6 +56,7 @@ test('executes a due schedule through the worker and shows its settled run', asy
     const entry = row.getByRole('listitem');
     await expect(entry).toHaveCount(1);
     await expect(entry).toContainText('succeeded');
+    await expectResultLayout(row);
     await expect(entry.getByText('amber', { exact: true })).toBeVisible();
     expect(hostedAttempts).toEqual([]);
   } finally {

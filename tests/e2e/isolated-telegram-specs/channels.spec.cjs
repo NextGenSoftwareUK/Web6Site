@@ -2,7 +2,7 @@
 
 const { execFileSync, spawnSync } = require('node:child_process');
 const path = require('node:path');
-const { test, expect } = require('../fixtures.cjs');
+const { test, expect, expectResultLayout } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, signIn, web4 } = require('../isolated-fixtures.cjs');
 
 test('links a chat through the real Telegram test server and displays the binding', async ({ page }) => {
@@ -117,6 +117,7 @@ test('links a chat through the real Telegram test server and displays the bindin
     bindingId = binding.bindingId;
     await expect(page.locator('#ch-list')).toContainText(bindingId);
     await expect(page.locator('#ch-list')).toContainText(String(expectedUser));
+    await expectResultLayout(page.locator('#ch-list'));
     expect(hostedAttempts).toEqual([]);
   } finally {
     try {

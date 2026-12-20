@@ -2,7 +2,7 @@
 
 const { randomUUID } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
-const { test, expect } = require('../fixtures.cjs');
+const { test, expect, expectResultLayout } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, readIsolatedMongo, signIn } = require('../isolated-fixtures.cjs');
 
 async function publishJudge0Rate(token) {
@@ -72,6 +72,7 @@ test('executes code in the isolated Judge0 sandbox and settles provider-measured
   await expect(page.locator('#c-log .tool-detail')).toContainText('oasis_agent_code_execute');
   await expect(page.locator('#c-log .trace')).toContainText('1 sandbox run');
   await expect(page.locator('#c-turns')).toHaveText('1');
+  await expectResultLayout(page.locator('#c-log'));
 
   const filter = {
     UserId: avatar.id,

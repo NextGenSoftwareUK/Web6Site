@@ -1,7 +1,7 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
-const { test, expect } = require('../fixtures.cjs');
+const { test, expect, expectResultLayout } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, signIn, web4 } = require('../isolated-fixtures.cjs');
 
 test('creates and reads back a Channels grant, reports an unavailable adapter, and lists linked chats', async ({ page, expectedNetworkFailures }) => {
@@ -15,6 +15,7 @@ test('creates and reads back a Channels grant, reports an unavailable adapter, a
     page.getByRole('button', { name: 'Create grant', exact: true }),
     () => expect(stage).toHaveText('Creating a revocable WEB4 grant…'));
   await expect(stage).toContainText('Grant created with a $0.25 monthly budget.');
+  await expectResultLayout(page.locator('#ch-sb'));
   const grantId = await page.getByLabel('Channel grant ID').inputValue();
   expect(Boolean(grantId)).toBe(true);
   const response = await web4('/api/subscription/usage/grants', undefined, avatar.jwt);

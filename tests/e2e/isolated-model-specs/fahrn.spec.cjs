@@ -3,7 +3,7 @@
 const { spawnSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { stripVTControlCharacters } = require('node:util');
-const { test, expect } = require('../fixtures.cjs');
+const { test, expect, expectResultLayout } = require('../fixtures.cjs');
 const { createAvatar, observePendingAction, readIsolatedMongo, registerAgent, signIn } = require('../isolated-fixtures.cjs');
 
 test('runs the published FAHRN npm example against WEB6', async ({ page }) => {
@@ -361,6 +361,8 @@ test('runs Decomposed from the browser and displays the three completed answers'
   await expect(page.locator('#f-out')).toHaveText(result.answer);
   for (const agent of result.agentsUsed) await expect(page.locator('#f-trace')).toContainText(agent);
   await expect(page.locator('#f-sbt')).toContainText('Done - ' + result.totalTokensUsed + ' tokens');
+  await expectResultLayout(page.locator('#f-out'));
+  await expectResultLayout(page.locator('#f-trace'));
   await expect.poll(() => readProviderUsage(avatar, endpoint), { timeout: 20000 })
     .toEqual({ calls: 4, settled: 4, units: result.totalTokensUsed, receipts: 4 });
   expect(hostedAttempts).toEqual([]);

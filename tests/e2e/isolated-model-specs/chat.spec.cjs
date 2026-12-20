@@ -1,7 +1,7 @@
 'use strict';
 
 const { spawnSync } = require('node:child_process');
-const { test, expect, expectWaitLayout } = require('../fixtures.cjs');
+const { test, expect, expectWaitLayout, expectResultLayout } = require('../fixtures.cjs');
 const { createAvatar, describeHttpFailure, signIn } = require('../isolated-fixtures.cjs');
 
 test('streams a real reply, restores the controls, and starts a fresh conversation', async ({ page }) => {
@@ -68,6 +68,7 @@ test('streams a real reply, restores the controls, and starts a fresh conversati
   expect(reply.trim()).not.toBe('');
   expect(chunks.at(-1)).toMatchObject({ Done: true, Model: 'llama3.2' });
   await expect(page.locator('#c-log .msg.agent')).toHaveText(reply.trim());
+  await expectResultLayout(page.locator('#c-log'));
   await expect(page.locator('#c-turns')).toHaveText('1');
   await expect(spinner).toBeHidden();
   await expect(send).toBeEnabled();
