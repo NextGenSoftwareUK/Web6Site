@@ -23,9 +23,18 @@ test('shows the sourced comparison and keeps the WEB6 column reachable', async (
   await page.getByRole('tab', { name: 'vs Router & Hermes' }).click();
   const panel = page.locator('#panel-compare');
   const table = panel.getByRole('table');
-  await expect(table.getByRole('columnheader')).toHaveText([
-    'Capability', 'OpenRouter', 'Hermes Agent', 'WEB6',
-  ]);
+  if (testInfo.project.metadata.size === 'phone') {
+    const rows = table.locator('tbody tr');
+    await expect(rows).toHaveCount(11);
+    await expect(table.getByRole('row')).toHaveCount(11);
+    await expect(table.locator('.cmp-mobile-label:visible')).toHaveText(
+      Array.from({ length: 11 }, () => ['OpenRouter', 'Hermes Agent', 'WEB6']).flat(),
+    );
+  } else {
+    await expect(table.getByRole('columnheader')).toHaveText([
+      'Capability', 'OpenRouter', 'Hermes Agent', 'WEB6',
+    ]);
+  }
   await expect(table.getByRole('row', { name: /Agent execution/ })).toContainText('Server-side tool execution');
   await expect(table.getByRole('row', { name: /Identity and spend/ })).toContainText('Organizations, workspaces');
   await expect(table.getByRole('row', { name: /Scheduled runs/ })).toContainText('Built-in scheduler');
@@ -40,7 +49,10 @@ test('shows the sourced comparison and keeps the WEB6 column reachable', async (
     expect(await region.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(
       await region.evaluate(element => element.clientWidth),
     );
-    const web6 = table.getByRole('columnheader', { name: 'WEB6' });
+    const web6 = table.locator('tbody tr').first().getByText('WEB6', { exact: true });
+    const widths = await table.locator('.cmp-cell-value').evaluateAll(cells =>
+      cells.map(cell => cell.getBoundingClientRect().width));
+    expect(Math.min(...widths), 'Phone comparison values have readable space').toBeGreaterThanOrEqual(120);
     await web6.scrollIntoViewIfNeeded();
     await expect(web6).toBeInViewport();
     const { left, right, viewportWidth } = await web6.evaluate(cell => {

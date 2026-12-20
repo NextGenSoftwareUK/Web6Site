@@ -206,6 +206,17 @@ nav{padding-inline:var(--space-16)}
 .cmp th,.cmp td{border-bottom:1px solid var(--border);padding:var(--space-8) var(--space-12);text-align:left;vertical-align:top}
 .cmp thead th{font-family:'Orbitron',sans-serif;font-size:max(11px,var(--minimum-copy-size));letter-spacing:.08em;color:var(--gold)}
 .cmp td:last-child{color:var(--textb)}
+.cmp-mobile-label{display:none}
+@media(max-width:620px){
+  .cmp,.cmp tbody{display:block}
+  .cmp thead{display:none}
+  .cmp tbody tr{display:grid;gap:var(--space-8);padding:var(--space-12) 0;border-bottom:1px solid var(--border)}
+  .cmp th,.cmp td{padding:0;border:0;overflow-wrap:break-word}
+  .cmp tbody th{color:var(--gold);font-size:1rem}
+  .cmp tbody td{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:var(--space-8);align-items:start}
+  .cmp-mobile-label{display:block;font-weight:600;color:var(--textb);overflow-wrap:break-word}
+  .cmp-cell-value{display:block;min-width:0;overflow-wrap:anywhere}
+}
 .yes{color:var(--green)}.no{color:var(--red)}.part{color:var(--gold)}
 .list{display:flex;flex-direction:column;gap:var(--space-8);margin-top:var(--space-12)}
 .schedule-run-history{margin:var(--space-8) 0 0;padding-inline-start:var(--space-24);overflow-wrap:anywhere}
@@ -352,22 +363,22 @@ nav{padding-inline:var(--space-16)}
       <div class="ct">WEB6 vs a Model Router vs Hermes Agent</div>
       <div class="cs">OpenRouter provides a managed model gateway. Hermes Agent provides an installable agent runtime. WEB6 combines model routing with OASIS avatar identity, memory and metered agent workflows.</div>
       <div class="cmp-scroll" role="region" aria-label="Platform feature comparison" tabindex="0">
-        <table class="cmp">
-          <thead>
-            <tr><th scope="col">Capability</th><th scope="col">OpenRouter</th><th scope="col">Hermes Agent</th><th scope="col">WEB6</th></tr>
+        <table class="cmp" role="table">
+          <thead role="rowgroup">
+            <tr role="row"><th scope="col" role="columnheader">Capability</th><th scope="col" role="columnheader">OpenRouter</th><th scope="col" role="columnheader">Hermes Agent</th><th scope="col" role="columnheader">WEB6</th></tr>
           </thead>
-          <tbody>
-            <tr><th scope="row">Model access</th><td>Hosted model API and provider routing</td><td>Configurable model providers</td><td>Unified model and provider API with cost, latency and quality routing</td></tr>
-            <tr><th scope="row">Cost controls</th><td>Provider routing, prompt caching and account spend controls</td><td>Provider and per-job model selection</td><td>Plan-aware routing, semantic cache and BRAID reasoning reuse</td></tr>
-            <tr><th scope="row">Agent execution</th><td>Server-side tool execution and orchestration tools</td><td>Agent runtime with tools and subagents</td><td>Metered agent runtime at <code>/v1/agent/run</code> and FAHRN dispatch</td></tr>
-            <tr><th scope="row">Memory and retrieval</th><td>Embeddings and reranking for application-managed retrieval</td><td>Persistent memory, session recall and optional memory providers</td><td>Per-avatar Holonic Memory, document ingestion and semantic search</td></tr>
-            <tr><th scope="row">Skills</th><td>Presets and tool configuration</td><td>Reusable skills the agent can create and refine</td><td>Skill drafting and SkillOpt evaluation</td></tr>
-            <tr><th scope="row">Code and tools</th><td>Hosted server tools, including sandboxed execution</td><td>Multiple execution backends and MCP connections</td><td>Metered code sandbox integrations and public HTTPS remote MCP connections</td></tr>
-            <tr><th scope="row">Messaging</th><td>Model API for building integrations</td><td>Configurable messaging gateway</td><td>Channel linking and metered runs using WEB4 grants</td></tr>
-            <tr><th scope="row">Scheduled runs</th><td>Applications can schedule calls to the API</td><td>Built-in scheduler with configurable delivery</td><td>Cron schedules under revocable, budget-capped WEB4 grants</td></tr>
-            <tr><th scope="row">Identity and spend</th><td>Organizations, workspaces, keys and spending controls</td><td>Profiles and configured provider accounts</td><td>OASIS avatars, plans, usage limits and delegated grants</td></tr>
-            <tr><th scope="row">Deployment</th><td>Managed service with privacy and routing controls</td><td>Installable on local machines and servers</td><td>Hosted WEB6 or self-hosted ONODE</td></tr>
-            <tr><th scope="row">Terminal chat</th><td>API and SDKs for clients</td><td><code>hermes</code></td><td><code>star chat</code></td></tr>
+          <tbody role="rowgroup">
+            <tr role="row"><th scope="row" role="rowheader">Model access</th><td role="cell"><span class="cmp-mobile-label">OpenRouter</span><span class="cmp-cell-value">Hosted model API and provider routing</span></td><td role="cell"><span class="cmp-mobile-label">Hermes Agent</span><span class="cmp-cell-value">Configurable model providers</span></td><td role="cell"><span class="cmp-mobile-label">WEB6</span><span class="cmp-cell-value">Unified model and provider API with cost, latency and quality routing</span></td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Cost controls</th><td role="cell"><span class="cmp-mobile-label">OpenRouter</span><span class="cmp-cell-value">Provider routing, prompt caching and account spend controls</span></td><td role="cell"><span class="cmp-mobile-label">Hermes Agent</span><span class="cmp-cell-value">Provider and per-job model selection</span></td><td role="cell"><span class="cmp-mobile-label">WEB6</span><span class="cmp-cell-value">Plan-aware routing, semantic cache and BRAID reasoning reuse</span></td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Agent execution</th><td role="cell"><span class="cmp-mobile-label">OpenRouter</span><span class="cmp-cell-value">Server-side tool execution and orchestration tools</span></td><td role="cell"><span class="cmp-mobile-label">Hermes Agent</span><span class="cmp-cell-value">Agent runtime with tools and subagents</span></td><td role="cell"><span class="cmp-mobile-label">WEB6</span><span class="cmp-cell-value">Metered agent runtime at <code>/v1/agent/run</code> and FAHRN dispatch</span></td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Memory and retrieval</th><td role="cell"><span class="cmp-mobile-label">OpenRouter</span><span class="cmp-cell-value">Embeddings and reranking for application-managed retrieval</span></td><td role="cell"><span class="cmp-mobile-label">Hermes Agent</span><span class="cmp-cell-value">Persistent memory, session recall and optional memory providers</span></td><td role="cell"><span class="cmp-mobile-label">WEB6</span><span class="cmp-cell-value">Per-avatar Holonic Memory, document ingestion and semantic search</span></td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Skills</th><td role="cell"><span class="cmp-mobile-label">OpenRouter</span><span class="cmp-cell-value">Presets and tool configuration</span></td><td role="cell"><span class="cmp-mobile-label">Hermes Agent</span><span class="cmp-cell-value">Reusable skills the agent can create and refine</span></td><td role="cell"><span class="cmp-mobile-label">WEB6</span><span class="cmp-cell-value">Skill drafting and SkillOpt evaluation</span></td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Code and tools</th><td role="cell"><span class="cmp-mobile-label">OpenRouter</span><span class="cmp-cell-value">Hosted server tools, including sandboxed execution</span></td><td role="cell"><span class="cmp-mobile-label">Hermes Agent</span><span class="cmp-cell-value">Multiple execution backends and MCP connections</span></td><td role="cell"><span class="cmp-mobile-label">WEB6</span><span class="cmp-cell-value">Metered code sandbox integrations and public HTTPS remote MCP connections</span></td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Messaging</th><td role="cell"><span class="cmp-mobile-label">OpenRouter</span><span class="cmp-cell-value">Model API for building integrations</span></td><td role="cell"><span class="cmp-mobile-label">Hermes Agent</span><span class="cmp-cell-value">Configurable messaging gateway</span></td><td role="cell"><span class="cmp-mobile-label">WEB6</span><span class="cmp-cell-value">Channel linking and metered runs using WEB4 grants</span></td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Scheduled runs</th><td role="cell"><span class="cmp-mobile-label">OpenRouter</span><span class="cmp-cell-value">Applications can schedule calls to the API</span></td><td role="cell"><span class="cmp-mobile-label">Hermes Agent</span><span class="cmp-cell-value">Built-in scheduler with configurable delivery</span></td><td role="cell"><span class="cmp-mobile-label">WEB6</span><span class="cmp-cell-value">Cron schedules under revocable, budget-capped WEB4 grants</span></td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Identity and spend</th><td role="cell"><span class="cmp-mobile-label">OpenRouter</span><span class="cmp-cell-value">Organizations, workspaces, keys and spending controls</span></td><td role="cell"><span class="cmp-mobile-label">Hermes Agent</span><span class="cmp-cell-value">Profiles and configured provider accounts</span></td><td role="cell"><span class="cmp-mobile-label">WEB6</span><span class="cmp-cell-value">OASIS avatars, plans, usage limits and delegated grants</span></td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Deployment</th><td role="cell"><span class="cmp-mobile-label">OpenRouter</span><span class="cmp-cell-value">Managed service with privacy and routing controls</span></td><td role="cell"><span class="cmp-mobile-label">Hermes Agent</span><span class="cmp-cell-value">Installable on local machines and servers</span></td><td role="cell"><span class="cmp-mobile-label">WEB6</span><span class="cmp-cell-value">Hosted WEB6 or self-hosted ONODE</span></td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Terminal chat</th><td role="cell"><span class="cmp-mobile-label">OpenRouter</span><span class="cmp-cell-value">API and SDKs for clients</span></td><td role="cell"><span class="cmp-mobile-label">Hermes Agent</span><span class="cmp-cell-value"><code>hermes</code></span></td><td role="cell"><span class="cmp-mobile-label">WEB6</span><span class="cmp-cell-value"><code>star chat</code></span></td></tr>
           </tbody>
         </table>
       </div>
