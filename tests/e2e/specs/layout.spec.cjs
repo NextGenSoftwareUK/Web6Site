@@ -9,6 +9,19 @@ const screens = [
 for (const screen of ['Header', ...screens]) {
   test('checks layout and axe on ' + screen, async ({ page }, testInfo) => {
     await page.goto('/web6-sandbox.html');
+    if (screen === 'Header') {
+      const fonts = await page.evaluate(async () => {
+        const families = ['Orbitron', 'Rajdhani', 'Share Tech Mono'];
+        const loaded = await Promise.all(families.map(family => document.fonts.load(`400 16px "${family}"`)));
+        const fontRequests = performance.getEntriesByType('resource')
+          .map(entry => new URL(entry.name)).filter(url => /\.(?:ttf|woff2?)$/.test(url.pathname));
+        return {
+          allLoaded: loaded.every(faces => faces.some(face => face.status === 'loaded')),
+          local: fontRequests.length >= families.length && fontRequests.every(url => url.origin === location.origin),
+        };
+      });
+      expect(fonts).toEqual({ allLoaded: true, local: true });
+    }
     if (screen !== 'Header') await page.getByRole('tab', { name: screen, exact: true }).click();
     const issues = await page.evaluate(({ phone, minimumGap, minimumPadding, minimumTarget }) => {
       const problems = [];

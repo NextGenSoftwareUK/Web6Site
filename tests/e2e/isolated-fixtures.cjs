@@ -81,8 +81,7 @@ async function signIn(page, fixture) {
   const hostedAttempts = [];
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    const staticFont = url.protocol === 'https:' && ['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname);
-    if (url.origin === 'http://127.0.0.1:4176' || staticFont) return route.continue();
+    if (url.origin === 'http://127.0.0.1:4176') return route.continue();
     if (url.hostname.endsWith('.oasisomniverse.one')) hostedAttempts.push(url.hostname);
     return route.abort();
   });

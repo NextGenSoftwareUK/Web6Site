@@ -8,7 +8,15 @@ const site = path.resolve(__dirname, '../..');
 const ports = { web4: 18080, web6: 18081 };
 const assets = {
   '/web6-sandbox-spacing.css': 'text/css',
+  '/web6-sandbox-fonts.css': 'text/css',
   '/web6-sandbox-icon.png': 'image/png',
+  '/fonts/sandbox/orbitron/Orbitron-Variable.ttf': 'font/ttf',
+  '/fonts/sandbox/rajdhani/Rajdhani-Light.ttf': 'font/ttf',
+  '/fonts/sandbox/rajdhani/Rajdhani-Regular.ttf': 'font/ttf',
+  '/fonts/sandbox/rajdhani/Rajdhani-Medium.ttf': 'font/ttf',
+  '/fonts/sandbox/rajdhani/Rajdhani-SemiBold.ttf': 'font/ttf',
+  '/fonts/sandbox/rajdhani/Rajdhani-Bold.ttf': 'font/ttf',
+  '/fonts/sandbox/sharetechmono/ShareTechMono-Regular.ttf': 'font/ttf',
 };
 
 const source = readFileSync(path.join(site, 'web6-sandbox.html'), 'utf8');
