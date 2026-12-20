@@ -47,6 +47,17 @@ for (const screen of ['Header', ...screens]) {
         if (rect.left < -1 || rect.right > root.clientWidth + 1) {
           problems.push(name(element) + ' extends outside the viewport horizontally.');
         }
+        for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+          const style = getComputedStyle(parent);
+          if (!['hidden', 'clip'].includes(style.overflowY)) continue;
+          const clip = parent.getBoundingClientRect();
+          if (rect.top < clip.top - 1 || rect.bottom > clip.bottom + 1) {
+            problems.push(name(element) + ' is vertically clipped by ' + name(parent) + '.');
+          }
+        }
+        if (element.matches('a[href], button') && element.scrollWidth > element.clientWidth + 1) {
+          problems.push(name(element) + ' has text overflowing its interactive target.');
+        }
         for (const other of controls.slice(index + 1)) {
           const horizontal = Math.max(rect.left - other.rect.right, other.rect.left - rect.right, 0);
           const vertical = Math.max(rect.top - other.rect.bottom, other.rect.top - rect.bottom, 0);
@@ -75,10 +86,16 @@ for (const screen of ['Header', ...screens]) {
         if (phone && font < 16) problems.push(name(element) + ' has text under 16 px on phone.');
         if (parseFloat(style.lineHeight) + 0.05 < font * 1.4) problems.push(name(element) + ' has line height under 1.4.');
 
-        const clippers = [];
+        const horizontalClippers = [];
+        const verticalClippers = [];
         for (let parent = element; parent; parent = parent.parentElement) {
-          if (['hidden', 'clip', 'auto', 'scroll'].includes(getComputedStyle(parent).overflowX)) {
-            clippers.push(parent.getBoundingClientRect());
+          const style = getComputedStyle(parent);
+          if (['hidden', 'clip', 'auto', 'scroll'].includes(style.overflowX)) {
+            horizontalClippers.push(parent.getBoundingClientRect());
+          }
+          // Text inside a vertical scroll region can be reached by scrolling.
+          if (['hidden', 'clip'].includes(style.overflowY)) {
+            verticalClippers.push(parent.getBoundingClientRect());
           }
         }
 
@@ -87,8 +104,18 @@ for (const screen of ['Header', ...screens]) {
         for (const rect of range.getClientRects()) {
           if (rect.width <= 1 || rect.height <= 1) continue;
           if (rect.left < -1 || rect.right > root.clientWidth + 1 ||
-              clippers.some(clip => rect.left < clip.left - 1 || rect.right > clip.right + 1)) {
+              horizontalClippers.some(clip => rect.left < clip.left - 1 || rect.right > clip.right + 1)) {
             problems.push(name(element) + ' has horizontally clipped text.');
+          }
+          if (verticalClippers.some(clip => rect.top < clip.top - 1 || rect.bottom > clip.bottom + 1)) {
+            problems.push(name(element) + ' has vertically clipped text.');
+          }
+          for (const control of controls) {
+            const owner = control.element.type === 'checkbox' ? control.element.labels?.[0] : control.element;
+            if (!owner || owner.contains(element) || element.contains(owner)) continue;
+            const width = Math.min(rect.right, control.rect.right) - Math.max(rect.left, control.rect.left);
+            const height = Math.min(rect.bottom, control.rect.bottom) - Math.max(rect.top, control.rect.top);
+            if (width > 1 && height > 1) problems.push(name(element) + ' overlaps interactive target ' + name(control.element) + '.');
           }
           lines.push({ element, rect });
         }

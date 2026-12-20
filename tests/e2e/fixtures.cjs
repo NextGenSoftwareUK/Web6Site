@@ -29,7 +29,8 @@ async function expectWaitLayout(wait) {
     range.selectNodeContents(message);
     const bounds = message.getBoundingClientRect();
     const textFits = [...range.getClientRects()].every(rect =>
-      rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1);
+      rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1 &&
+      rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1);
     const retryBox = retry.getBoundingClientRect();
     const retryPadding = getComputedStyle(retry);
     const boxes = [...panel.children].filter(child => !child.hidden)
