@@ -76,7 +76,7 @@ test('runs the real memory tool and reads the saved item back from WEB6', async 
 });
 
 test('runs a read-only tool from the real public Microsoft Learn MCP service', async ({ page }) => {
-  test.setTimeout(200000);
+  test.setTimeout(330000);
   const network = process.env.TRACK10_MCP_EGRESS_NETWORK;
   expect(network).toBe('web6-track10-mcp-egress');
   const avatar = await createAvatar();
@@ -90,7 +90,8 @@ test('runs a read-only tool from the real public Microsoft Learn MCP service', a
   await page.getByLabel('Remote MCP server (optional)').fill('learn=' + url);
   await page.getByRole('textbox', { name: 'Message your WEB6 agent' }).fill(
     'Call ' + toolName + ' now with the search query "C# string interpolation language reference". Then give one link returned by that tool.');
-  page.setDefaultTimeout(180000);
+  // Use the sandbox's full five-minute request deadline for a real public MCP tool.
+  page.setDefaultTimeout(310000);
 
   const container = 'web6-track10-mongo';
   execFileSync('docker', ['network', 'connect', network, container], { timeout: 15000 });

@@ -177,20 +177,20 @@ nav{padding-inline:var(--space-16)}
 
 /* ── Agent chat & new WEB6 surfaces ── */
 .chat-wrap{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:var(--space-16)}
-@media(max-width:860px){.chat-wrap{grid-template-columns:1fr}}
-.chat-log{background:#020810;border:1px solid var(--border);border-radius:10px;padding:var(--space-16);height:460px;overflow-y:auto;display:flex;flex-direction:column;gap:var(--space-12)}
-.msg{max-width:88%;padding:var(--space-12) var(--space-12);border-radius:10px;font-size:max(14px,var(--minimum-copy-size));line-height:1.5;white-space:pre-wrap;word-wrap:break-word}
+@media(max-width:860px){.chat-wrap{grid-template-columns:minmax(0,1fr)}}
+.chat-log{min-width:0;background:#020810;border:1px solid var(--border);border-radius:10px;padding:var(--space-16);height:460px;overflow-y:auto;display:flex;flex-direction:column;gap:var(--space-12)}
+.msg{min-width:0;max-width:88%;flex-shrink:0;padding:var(--space-12) var(--space-12);border-radius:10px;font-size:max(14px,var(--minimum-copy-size));line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.user{align-self:flex-end;background:rgba(253,216,53,.1);border:1px solid rgba(253,216,53,.3);color:var(--textb)}
 .msg.agent{align-self:flex-start;background:rgba(0,229,255,.07);border:1px solid rgba(0,229,255,.22);color:var(--textb)}
 .msg.sys{align-self:center;background:transparent;color:var(--text);font-family:'Share Tech Mono',monospace;font-size:max(11px,var(--minimum-copy-size))}
 .msg.err{align-self:flex-start;background:rgba(255,82,82,.07);border:1px solid rgba(255,82,82,.25);color:var(--red)}
-.trace{margin-top:var(--space-8);display:flex;flex-wrap:wrap;gap:var(--space-4)}
+.chat-trace{margin-top:var(--space-8);display:flex;flex-wrap:wrap;gap:var(--space-8)}
 .chip{font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));padding:var(--space-4) var(--space-8);border-radius:999px;border:1px solid rgba(0,229,255,.3);color:var(--cyan)}
 .chip.gold{border-color:rgba(253,216,53,.35);color:var(--gold)}
 .chip.green{border-color:rgba(0,230,118,.35);color:var(--green)}
 .chip.red{border-color:rgba(255,82,82,.35);color:var(--red)}
-.tool-detail{margin-top:var(--space-8);font-family:'Share Tech Mono',monospace;font-size:max(11px,var(--minimum-copy-size));color:var(--text);border-left:2px solid rgba(0,229,255,.3);padding-left:var(--space-8);white-space:pre-wrap}
-.rate{margin-top:var(--space-8);display:flex;gap:var(--space-8);align-items:center;font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));color:var(--text)}
+.tool-detail{margin-top:var(--space-8);font-family:'Share Tech Mono',monospace;font-size:max(11px,var(--minimum-copy-size));color:var(--text);border-left:2px solid rgba(0,229,255,.3);padding-left:var(--space-8);white-space:pre-wrap;overflow-wrap:anywhere}
+.rate{margin-top:var(--space-8);display:flex;flex-wrap:wrap;gap:var(--space-8);align-items:center;font-family:'Share Tech Mono',monospace;font-size:max(10px,var(--minimum-copy-size));color:var(--text)}
 .rate button{background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--textb);cursor:pointer;}
 .chat-input{display:flex;gap:var(--space-8);margin-top:var(--space-12)}
 .chat-input textarea{flex:1;min-width:0;background:rgba(0,0,0,.42);border:1px solid rgba(253,216,53,.2);border-radius:8px;color:var(--textb);font-size:max(14px,var(--minimum-copy-size));resize:vertical}
@@ -275,7 +275,7 @@ nav{padding-inline:var(--space-16)}
       <div class="cs">Streaming chat displays tokens as they arrive. Agent mode runs tools server-side and supports Holonic Memory, SkillOpt and the code sandbox. Both modes use your signed-in avatar’s allowance.</div>
       <div class="chat-wrap">
         <div>
-          <div class="chat-log" id="c-log">
+          <div class="chat-log" id="c-log" tabindex="0" role="region" aria-label="Conversation and agent results">
             <div class="msg sys">Ask a question to stream a reply. Select Agent with tools to use the code sandbox or memory.</div>
           </div>
           <div class="chat-input">
@@ -408,7 +408,7 @@ nav{padding-inline:var(--space-16)}
         <div class="met"><div class="mv" id="pm-agents">—</div><div class="ml">FAHRN Agents</div></div>
         <div class="met"><div class="mv" id="pm-usage">—</div><div class="ml">Usage Plan</div></div>
       </div>
-      <div class="out" id="p-out"></div>
+      <div class="out" id="p-out" tabindex="0" role="region" aria-label="Readiness results"></div>
     </div>
   </div>
 
@@ -453,8 +453,8 @@ nav{padding-inline:var(--space-16)}
       </div>
 
       <div class="mmd" id="b-mmd"></div>
-      <div class="out" id="b-out"></div>
-      <div class="out" id="b-solve-metrics"></div>
+      <div class="out" id="b-out" tabindex="0" role="region" aria-label="BRAID result"></div>
+      <div class="out" id="b-solve-metrics" tabindex="0" role="region" aria-label="BRAID solve metrics"></div>
     </div>
   </div>
 
@@ -504,7 +504,7 @@ nav{padding-inline:var(--space-16)}
 
       <div class="sb hide" id="f-sb" role="status"><span class="dot pulse"></span><span id="f-sbt"></span></div>
 
-      <div class="out" id="f-estimate"></div>
+      <div class="out" id="f-estimate" tabindex="0" role="region" aria-label="FAHRN cost estimate"></div>
       <div class="brow">
         <button class="btn bg" onclick="fEstimate()">Estimate Cost</button>
         <button class="btn bc" onclick="fSolve()">Solve Now</button>
@@ -519,8 +519,8 @@ nav{padding-inline:var(--space-16)}
         <div class="met"><div class="mv c" id="fm-tt">—</div><div class="ml">Task Type</div></div>
       </div>
 
-      <div class="out" id="f-out"></div>
-      <div class="trace" id="f-trace"></div>
+      <div class="out" id="f-out" tabindex="0" role="region" aria-label="FAHRN answer"></div>
+      <div class="trace" id="f-trace" tabindex="0" role="region" aria-label="FAHRN reasoning trace"></div>
     </div>
   </div>
 
@@ -561,7 +561,7 @@ nav{padding-inline:var(--space-16)}
         <button class="btn bc" onclick="searchMem()">Semantic Search</button>
         <button class="btn bv" onclick="propagate()">Propagate Up</button>
       </div>
-      <div class="out" id="m-out"></div>
+      <div class="out" id="m-out" tabindex="0" role="region" aria-label="Memory results"></div>
     </div>
   </div>
 
@@ -1824,7 +1824,7 @@ async function sendChatTurn(turn) {
     const tools = (r.steps || []).flatMap(s => s.toolCalls || []);
     const toolHtml = tools.map(t => `<div class="tool-detail">⚙ ${esc(t.name)}${t.isError ? ' (error)' : ''}\n${esc((t.arguments || '').slice(0, 300))}\n→ ${esc((t.result || '').slice(0, 400))}</div>`).join('');
     const rate = agent ? `<div class="rate">Rate this run: <button aria-label="Rate this run positively" onclick="agentRate('${agent}','${r.runId}',1,this)">👍</button><button aria-label="Rate this run negatively" onclick="agentRate('${agent}','${r.runId}',0.2,this)">👎</button></div>` : '';
-    chatBubble('agent', esc(r.finalAnswer || '') + toolHtml + `<div class="trace">${chips.join('')}</div>` + rate);
+    chatBubble('agent', esc(r.finalAnswer || '') + toolHtml + `<div class="chat-trace">${chips.join('')}</div>` + rate);
     if (d.isWarning) sb('c-sb', 'c-sbt', d.message, 'info');
     else sbh('c-sb');
   } catch (e) {

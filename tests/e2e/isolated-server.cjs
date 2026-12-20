@@ -27,6 +27,9 @@ const server = http.createServer((request, response) => {
   const upstreamPath = /^\/(web[46])(\/.*)$/.exec(request.url);
   if (upstreamPath) {
     const [, api, target] = upstreamPath;
+    const trackAgent = api === 'web6' && target === '/v1/agent/run';
+    const started = Date.now();
+    if (trackAgent) console.log('Isolated agent request reached the real backend proxy.');
     const upstream = http.request({
       hostname: '127.0.0.1',
       port: ports[api],
@@ -34,10 +37,12 @@ const server = http.createServer((request, response) => {
       method: request.method,
       headers: request.headers,
     }, incoming => {
+      if (trackAgent) console.log(`Isolated agent backend response: HTTP ${incoming.statusCode} after ${Date.now() - started} ms.`);
       response.writeHead(incoming.statusCode, incoming.headers);
       incoming.pipe(response);
     });
     upstream.on('error', () => {
+      if (trackAgent) console.log(`Isolated agent backend connection failed after ${Date.now() - started} ms.`);
       response.writeHead(502);
       response.end();
     });

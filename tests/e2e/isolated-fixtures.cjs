@@ -69,7 +69,8 @@ async function observePendingAction(page, endpoint, button, expectStage, expecte
     release();
   }
   const receipt = await response;
-  expect(receipt.status()).toBe(expectedStatus);
+  const failureCode = receipt.status() === expectedStatus ? '' : await describeHttpFailure(receipt);
+  expect(receipt.status(), failureCode || 'Backend response status').toBe(expectedStatus);
   await expect(button).toBeEnabled();
   await expect(button).not.toHaveAttribute('aria-busy', 'true');
   await expect(indicator).toBeHidden();

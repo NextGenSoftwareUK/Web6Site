@@ -70,7 +70,7 @@ test('executes code in the isolated Judge0 sandbox and settles provider-measured
   expect(execution.Stdout.trim()).toBe('1729');
   expect(execution.DurationMs).toBeGreaterThan(0);
   await expect(page.locator('#c-log .tool-detail')).toContainText('oasis_agent_code_execute');
-  await expect(page.locator('#c-log .trace')).toContainText('1 sandbox run');
+  await expect(page.locator('#c-log .chat-trace')).toContainText('1 sandbox run');
   await expect(page.locator('#c-turns')).toHaveText('1');
   await expectResultLayout(page.locator('#c-log'));
 
