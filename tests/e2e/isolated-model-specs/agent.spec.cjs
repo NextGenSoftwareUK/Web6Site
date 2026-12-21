@@ -96,6 +96,25 @@ test('runs a read-only tool from the real public Microsoft Learn MCP service', a
   const container = 'web6-track10-mongo';
   execFileSync('docker', ['network', 'connect', network, container], { timeout: 15000 });
   try {
+    // Check the same WEB6 network namespace independently before the browser action.
+    const probe = `
+      const started = Date.now();
+      fetch(process.argv[1], {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {
+          protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'OASIS browser qualification', version: '1.0' }
+        }}),
+        signal: AbortSignal.timeout(20000)
+      }).then(async response => {
+        const body = await response.text();
+        console.log(JSON.stringify({ status: response.status, protocolNegotiated: body.includes('protocolVersion'), elapsedMs: Date.now() - started }));
+      }).catch(() => process.exitCode = 1);`;
+    const provider = JSON.parse(execFileSync('docker', ['exec', 'web6-track10-web6', 'node', '-e', probe, url], {
+      encoding: 'utf8', timeout: 25000,
+    }));
+    expect(provider).toMatchObject({ status: 200, protocolNegotiated: true });
+    console.log('Real Microsoft Learn MCP initialized from WEB6 network in ' + provider.elapsedMs + ' ms.');
     const response = await observePendingAction(page, '/web6/v1/agent/run',
       page.getByRole('button', { name: 'Send', exact: true }),
       () => expect(page.locator('#c-sbt')).toContainText('Agent is working'));
