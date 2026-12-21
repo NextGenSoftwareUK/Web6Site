@@ -76,7 +76,7 @@ test('runs the real memory tool and reads the saved item back from WEB6', async 
 });
 
 test('runs a read-only tool from the real public Microsoft Learn MCP service', async ({ page }) => {
-  test.setTimeout(330000);
+  test.setTimeout(350000);
   const network = process.env.TRACK10_MCP_EGRESS_NETWORK;
   expect(network).toBe('web6-track10-mcp-egress');
   const avatar = await createAvatar();
