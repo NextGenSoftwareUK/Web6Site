@@ -55,7 +55,11 @@ async function observePendingAction(page, endpoint, button, expectStage, expecte
   const hold = async route => {
     reached = true;
     await pending;
-    await route.fallback();
+    if (endpoint === '/web6/v1/agent/run') {
+      const url = new URL(route.request().url());
+      if (url.origin !== 'http://127.0.0.1:4176') throw Error('Unexpected non-isolated request');
+      await route.continue();
+    } else await route.fallback();
   };
   await page.route(matches, hold);
   const indicator = page.getByLabel('Request in progress');
