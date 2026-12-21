@@ -49,11 +49,15 @@ function grantIsolatedPlan(avatarId, action) {
 
 async function observePendingAction(page, endpoint, button, expectStage, expectedStatus = 200) {
   let release;
+  let reached = false;
   const pending = new Promise(resolve => { release = resolve; });
-  await page.route(url => url.pathname === endpoint, async route => {
+  const matches = url => url.pathname === endpoint;
+  const hold = async route => {
+    reached = true;
     await pending;
     await route.fallback();
-  });
+  };
+  await page.route(matches, hold);
   const indicator = page.getByLabel('Request in progress');
   let response;
   try {
@@ -64,11 +68,17 @@ async function observePendingAction(page, endpoint, button, expectStage, expecte
     await expect(page.locator('#sandbox-wait-time')).toHaveText(/^\d+ s$/);
     await expectWaitLayout(page.getByRole('complementary', { name: 'Request activity' }));
     await expectStage();
+    await expect.poll(() => reached, { timeout: 10000 }).toBe(true);
     response = page.waitForResponse(receipt => new URL(receipt.url()).pathname === endpoint);
   } finally {
     release();
   }
-  const receipt = await response;
+  let receipt;
+  try {
+    receipt = await response;
+  } finally {
+    await page.unroute(matches, hold);
+  }
   const failureCode = receipt.status() === expectedStatus ? '' : await describeHttpFailure(receipt);
   expect(receipt.status(), failureCode || 'Backend response status').toBe(expectedStatus);
   await expect(button).toBeEnabled();
