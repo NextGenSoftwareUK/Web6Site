@@ -75,6 +75,22 @@ async function expectResultLayout(result) {
     if (bounds.left < -1 || bounds.right > document.documentElement.clientWidth + 1) {
       faults.push('Result extends outside the viewport.');
     }
+    const controls = [...panel.querySelectorAll('button, a[href], input, select, textarea')]
+      .filter(element => element.getClientRects().length && getComputedStyle(element).visibility === 'visible')
+      .map(element => ({ element, rect: element.getBoundingClientRect() }));
+    for (const [index, { element, rect }] of controls.entries()) {
+      if (Math.min(rect.width, rect.height) < 43.5) faults.push('Result control touch target is under 44 px.');
+      const style = getComputedStyle(element);
+      if (element.matches('button, input, select, textarea') &&
+          Math.min(...['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'].map(side => parseFloat(style[side]))) < 11.5) {
+        faults.push('Result control padding is under 12 px.');
+      }
+      for (const other of controls.slice(index + 1)) {
+        const gap = Math.max(rect.left - other.rect.right, other.rect.left - rect.right,
+          rect.top - other.rect.bottom, other.rect.top - rect.bottom);
+        if (gap < 7.5) faults.push('Result controls are closer than 8 px.');
+      }
+    }
     const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const element = node.parentElement;
