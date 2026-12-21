@@ -768,6 +768,8 @@ process.stdout.write('\n');</div>
   .sandbox-cold-start { margin:var(--space-16) auto; padding:var(--space-12) var(--space-16); max-width: 56rem; border: 1px solid currentColor; border-radius: .5rem; }
   #sandbox-wait { position: fixed; right: var(--space-16); bottom: var(--space-16); z-index: 1000; max-width: min(34rem, calc(100vw - var(--space-32))); padding:var(--space-12) var(--space-16); background: #101b2d; color: #eff6ff; border: 1px solid #8294b0; border-radius: .5rem; }
   #sandbox-wait:not([hidden]) { display:flex; flex-wrap:wrap; gap:var(--space-8); align-items:center; }
+  #sandbox-wait { pointer-events:none; }
+  #sandbox-wait button { pointer-events:auto; }
   #sandbox-wait progress { inline-size:var(--space-48); }
   #sandbox-wait-message { flex:1 1 0; min-inline-size:0; overflow-wrap:anywhere; font-size:1rem; line-height:1.4; }
   #sandbox-wait-time { white-space:nowrap; }
