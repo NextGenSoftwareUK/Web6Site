@@ -746,6 +746,28 @@ async function authenticateTestAvatar() {
   return jwt;
 }
 
+// WEB4 access tokens last minutes: renew a little before expiry so a demo never drops out.
+let refreshToken = null, renewTimer = null;
+function keepSignedIn(avatar) {
+  clearTimeout(renewTimer);
+  document.getElementById('jwt').value = avatar.jwtToken;
+  refreshToken = avatar.refreshToken || null;
+  if (!refreshToken) return;
+  const expires = JSON.parse(atob(avatar.jwtToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000;
+  renewTimer = setTimeout(renewSignIn, Math.max(5000, expires - Date.now() - 60000));
+}
+async function renewSignIn() {
+  const response = await fetch(`${WEB4_BASE}/api/avatar/refresh-token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+    body: JSON.stringify({ refreshToken })
+  }).catch(() => null);
+  const data = await response?.json().catch(() => null);
+  const avatar = data?.result?.result ?? data?.result;
+  if (response?.ok && !data?.isError && avatar?.jwtToken) keepSignedIn({ refreshToken, ...avatar });
+  else document.getElementById('auth-note').textContent = 'Your sign-in could not be renewed. Sign in again.';
+}
+
 window.signIn = async () => {
   const user = document.getElementById('auth-user');
   const pass = document.getElementById('auth-pass');
@@ -765,7 +787,7 @@ window.signIn = async () => {
     if (!response.ok || authResult?.isError || !avatar?.jwtToken) {
       throw new Error(authResult?.message || data?.message || `Sign-in failed with HTTP ${response.status}`);
     }
-    document.getElementById('jwt').value = avatar.jwtToken;
+    keepSignedIn(avatar);
     note.textContent = `Signed in as ${avatar.username || user.value.trim()}. Calls are billed to this avatar.`;
     window.loadChatChoices?.();
   } catch (error) {
@@ -915,9 +937,9 @@ window.braidFetch = async () => {
       sb('b-sb','b-sbt','No graph stored for this task type yet. Run a FAHRN Solve to generate one.','err'); return;
     }
     const g = d.result;
-    document.getElementById('bm-cached').textContent = 'YES';
+    document.getElementById('bm-cached').textContent = 'not reported';
     document.getElementById('bm-gm').textContent = g.generatedByModel || '—';
-    document.getElementById('bm-sm').textContent = 'auto-solver';
+    document.getElementById('bm-sm').textContent = 'not reported';
     document.getElementById('bm-v').textContent = g.version ?? '—';
     document.getElementById('bm-runs').textContent = g.timesReused ?? '-';
     document.getElementById('bm-acc').textContent = g.avgSolverAccuracy != null ? (g.avgSolverAccuracy*100).toFixed(1)+'%' : '-';
@@ -956,7 +978,7 @@ window.braidSolve = async () => {
     if (response.isError || !response.result) throw new Error(response.message || 'Completion failed.');
     const result = response.result;
     document.getElementById('bm-cached').textContent = result.fromCache ? 'HIT' : 'MISS';
-    document.getElementById('bm-gm').textContent = result.model || '-';
+    document.getElementById('bm-gm').textContent = 'not reported';
     document.getElementById('bm-sm').textContent = result.model || '-';
     document.getElementById('b-met').style.display = '';
     show('b-out', result.content || JSON.stringify(result, null, 2));
@@ -993,7 +1015,7 @@ window.listAgents = async () => {
     if (!agents.length) {
       list.innerHTML = '<div style="font-size:12px;color:var(--text);padding:6px">No agents are currently registered.</div>';
     } else {
-      list.innerHTML = agents.slice(0,14).map(a => `
+      list.innerHTML = (agents.length > 14 ? `<div class="row-item">Showing 14 of ${agents.length} agents.</div>` : '') + agents.slice(0,14).map(a => `
         <div class="ai">
           <div>
             <div class="an">${esc(a.agentName||a.id)}</div>
@@ -1043,7 +1065,7 @@ window.fSolve = async () => {
     document.getElementById('fm-mode').textContent = result.modeUsed || mode;
     document.getElementById('fm-agents').textContent = Array.isArray(result.agentsUsed) ? result.agentsUsed.length : '-';
     document.getElementById('fm-tok').textContent = result.totalTokensUsed ?? '-';
-    document.getElementById('fm-cost').textContent = '-';
+    document.getElementById('fm-cost').textContent = 'not reported';
     document.getElementById('fm-braid').textContent = result.braidGraphWasReused ? 'YES' : 'NO';
     document.getElementById('fm-tt').textContent = result.taskTypeClassified || taskType;
     document.getElementById('f-met').style.display = '';
@@ -1145,7 +1167,7 @@ window.propagate = async () => {
 function liveUpdate(res) {
   if (!res) return;
   document.getElementById('l-tok').textContent = res.totalTokensUsed ?? '-';
-  document.getElementById('l-cost').textContent = '-';
+  document.getElementById('l-cost').textContent = 'not reported';
   document.getElementById('l-agents').textContent = Array.isArray(res.agentsUsed) ? res.agentsUsed.length : '-';
   document.getElementById('l-mode').textContent = res.modeUsed || '-';
   document.getElementById('l-braid').textContent = res.braidGraphWasReused ? 'YES' : 'NO';
@@ -1312,7 +1334,11 @@ window.loadChatChoices = async function loadChatChoices() {
   try {
     const agents = await apiJson(`${BASE}/v1/reasoning-network/agents`, { headers: hdrs() });
     const select = document.getElementById('c-agent');
-    (agents.result || []).slice(0, 50).forEach(a => {
+    const cut = (list, limit) => {
+      if (list.length > limit) select.appendChild(new Option(`Showing ${limit} of ${list.length}`, '', false, false)).disabled = true;
+      return list.slice(0, limit);
+    };
+    cut(agents.result || [], 50).forEach(a => {
       const o = document.createElement('option');
       o.value = a.id;
       o.textContent = a.agentName || o.value;
@@ -1322,7 +1348,9 @@ window.loadChatChoices = async function loadChatChoices() {
   try {
     const models = await apiJson(`${BASE}/v1/models`, { headers: hdrs() });
     const select = document.getElementById('c-model');
-    (models.models || models.result || []).slice(0, 60).forEach(m => {
+    const all = models.models || models.result || [];
+    if (all.length > 60) select.appendChild(new Option(`Showing 60 of ${all.length}`)).disabled = true;
+    all.slice(0, 60).forEach(m => {
       const o = document.createElement('option');
       o.value = m.id; o.textContent = `${m.id} (${m.provider ?? m.providerName ?? ''})`;
       select.appendChild(o);
@@ -1397,11 +1425,13 @@ window.listSchedules = async () => {
     const d = await apiJson(`${BASE}/v1/schedules`, { headers: hdrs() });
     const list = document.getElementById('s-list');
     list.innerHTML = (d.result || []).length ? '' : '<div class="row-item">No schedules yet.</div>';
-    for (const s of d.result || []) {
-      let runs = [];
-      try { runs = (await apiJson(`${BASE}/v1/schedules/${s.id}/runs?limit=3`, { headers: hdrs() })).result || []; } catch {}
+    // The run histories are fetched together; one that fails says so instead of looking empty.
+    const histories = await Promise.all((d.result || []).map(s =>
+      apiJson(`${BASE}/v1/schedules/${s.id}/runs?limit=3`, { headers: hdrs() }).then(r => ({ runs: r.result || [] }), e => ({ runs: [], error: e.message }))));
+    for (const [index, s] of (d.result || []).entries()) {
+      const { runs, error } = histories[index];
       const last = runs.map(r => `${esc(r.status)}${r.deliveryStatus && r.deliveryStatus !== 'none' ? ' / ' + esc(r.deliveryStatus) : ''}`).join(', ');
-      list.insertAdjacentHTML('beforeend', `<div class="row-item"><b>${esc(s.name)}</b> · ${esc(s.cronExpression)} ${esc(s.timeZone)} · ${esc(s.status)} · next ${s.nextRunAtUtc ? new Date(s.nextRunAtUtc).toLocaleString() : '—'}${last ? ' · recent: ' + last : ''}</div>`);
+      list.insertAdjacentHTML('beforeend', `<div class="row-item"><b>${esc(s.name)}</b> · ${esc(s.cronExpression)} ${esc(s.timeZone)} · ${esc(s.status)} · next ${s.nextRunAtUtc ? new Date(s.nextRunAtUtc).toLocaleString() : '—'}${error ? ' · history unavailable: ' + esc(error) : last ? ' · recent: ' + last : ''}</div>`);
     }
     sbh('s-sb');
   } catch (e) { sb('s-sb','s-sbt','Error: ' + e.message, 'err'); throw e; }
